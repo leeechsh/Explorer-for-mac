@@ -17,6 +17,9 @@ func L(count: Int) -> String {
 }
 
 enum AppLanguage {
-    /// 앱이 영어로 표시되는가. 시스템 언어 설정에 따라 번들이 고른 언어를 따른다.
-    static let isEnglish = Bundle.main.localizedString(forKey: "__language__", value: nil, table: nil) == "en"
+    /// 번들이 시스템 언어 설정에 따라 고른 언어 코드. 한국어 표에는 이 키가 없어 원문 "__language__" 가 나온다.
+    static let code: String = {
+        let value = Bundle.main.localizedString(forKey: "__language__", value: nil, table: nil)
+        return value == "__language__" ? "ko" : value
+    }()
 }

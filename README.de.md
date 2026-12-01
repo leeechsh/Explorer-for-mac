@@ -81,7 +81,7 @@ Es ist keine Portierung und kein Web-Wrapper. Die App ist in Swift mit AppKit ge
 
 ### Eine echte Mac-App
 - Helles, dunkles oder System-Design.
-- Englisch und Koreanisch, passend zu deiner Systemsprache.
+- Englisch, Koreanisch, Japanisch, vereinfachtes Chinesisch und Spanisch, passend zu deiner Systemsprache.
 - Universal Binary für Apple Silicon und Intel.
 - Mit einer Developer ID signiert und von Apple notarisiert.
 - Keine Telemetrie, kein Netzwerkzugriff, kein Konto.
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>Welche Sprachen werden unterstützt?</b></summary>
 
-Die Oberfläche der App gibt es nur auf Englisch und Koreanisch. Sie folgt deiner Systemsprache; bei anderen Systemsprachen, etwa Deutsch, wird sie auf Englisch angezeigt.
+Die Oberfläche der App gibt es auf Englisch, Koreanisch, Japanisch, vereinfachtem Chinesisch und Spanisch. Sie folgt deiner Systemsprache; bei anderen Systemsprachen, etwa Deutsch, wird sie auf Englisch angezeigt.
 Die Übersetzungen liegen in `Resources/*.lproj`, und neue Sprachen sind willkommen.
 </details>
 
@@ -250,6 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
+  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
 scripts/          Build, packaging and translation checks
 ```
 

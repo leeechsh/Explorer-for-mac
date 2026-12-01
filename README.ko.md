@@ -82,7 +82,7 @@ Explorer for Mac 은 Windows 습관을 그대로 살린 Mac 앱입니다.
 
 ### Mac 앱답게
 - 라이트, 다크, 시스템 테마
-- 영어와 한국어. 시스템 언어를 따릅니다.
+- 영어, 한국어, 일본어, 중국어 간체, 스페인어. 시스템 언어를 따릅니다.
 - Apple 실리콘과 Intel 을 모두 지원하는 유니버설 앱
 - Developer ID 서명과 Apple 공증
 - 사용 기록 수집, 네트워크 접속, 계정이 모두 없습니다.
@@ -203,7 +203,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>어떤 언어를 지원하나요?</b></summary>
 
-앱 화면은 영어와 한국어입니다. 시스템 언어를 따르고, 그 밖의 언어에서는 영어로 보입니다.
+앱 화면은 영어, 한국어, 일본어, 중국어 간체, 스페인어입니다. 시스템 언어를 따르고, 그 밖의 언어에서는 영어로 보입니다.
 README 는 일곱 개 언어로 읽을 수 있습니다.
 번역은 `Resources/*.lproj` 에 있습니다. 새 언어 기여를 환영합니다.
 </details>
@@ -252,6 +252,7 @@ Tests/
 Resources/
   en.lproj/       영어 문구
   ko.lproj/       한국어 문구. 한국어 원문이 키
+  ja.lproj/, zh-Hans.lproj/, es.lproj/   일본어, 중국어 간체, 스페인어 문구
 scripts/          빌드, 패키징, 번역 검사
 ```
 

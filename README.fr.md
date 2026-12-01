@@ -81,7 +81,7 @@ Ce n'est ni un portage ni une surcouche web. Elle est écrite en Swift avec AppK
 
 ### Une vraie app Mac
 - Thème clair, sombre ou celui du système.
-- Anglais et coréen, selon la langue du système.
+- Anglais, coréen, japonais, chinois simplifié et espagnol, selon la langue du système.
 - Binaire universel pour Apple silicon et Intel.
 - Signée avec un Developer ID et notarisée par Apple.
 - Aucune télémétrie, aucun accès réseau, aucun compte.
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>Quelles langues sont prises en charge ?</b></summary>
 
-L'interface de l'app est disponible en anglais et en coréen uniquement, et suit la langue de votre système. Si votre système est réglé sur une autre langue, l'app s'affiche en anglais.
+L'interface de l'app est disponible en anglais, coréen, japonais, chinois simplifié et espagnol, et suit la langue de votre système. Si votre système est réglé sur une autre langue, l'app s'affiche en anglais.
 Les traductions se trouvent dans `Resources/*.lproj`, et les nouvelles langues sont les bienvenues.
 </details>
 
@@ -250,6 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
+  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
 scripts/          Build, packaging and translation checks
 ```
 

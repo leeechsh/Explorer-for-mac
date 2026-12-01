@@ -81,7 +81,7 @@ No es un port ni un envoltorio web. Está escrita en Swift con AppKit, se abre a
 
 ### Una app de Mac de verdad
 - Tema claro, oscuro o del sistema.
-- Inglés y coreano, según el idioma del sistema.
+- Español, inglés, coreano, japonés y chino simplificado, según el idioma del sistema.
 - Binario universal para Apple silicon e Intel.
 - Firmada con un Developer ID y notarizada por Apple.
 - Sin telemetría, sin acceso a la red, sin cuenta.
@@ -99,11 +99,11 @@ No es un port ni un envoltorio web. Está escrita en Swift con AppKit, se abre a
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/tabs.png" alt="Muchas pestañas abiertas con flechas de desplazamiento"></td>
-    <td width="50%"><img src="docs/images/korean-dark.png" alt="Interfaz en coreano en modo oscuro"></td>
+    <td width="50%"><img src="docs/images/spanish.png" alt="Vista Este Mac en español"></td>
   </tr>
   <tr>
     <td align="center"><b>Pestañas</b> que se desplazan cuando abres muchas</td>
-    <td align="center">Interfaz en <b>coreano</b>, según el idioma del sistema</td>
+    <td align="center">Interfaz en <b>español</b>, según el idioma del sistema</td>
   </tr>
 </table>
 
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>¿Qué idiomas admite?</b></summary>
 
-La interfaz de la app está disponible solo en inglés y coreano, y sigue el idioma del sistema. Con cualquier otro idioma del sistema, se muestra en inglés.
+La interfaz de la app está disponible en español, inglés, coreano, japonés y chino simplificado, y sigue el idioma del sistema. Con cualquier otro idioma del sistema, se muestra en inglés.
 Las traducciones están en `Resources/*.lproj`, y los nuevos idiomas son bienvenidos.
 </details>
 
@@ -250,6 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
+  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
 scripts/          Build, packaging and translation checks
 ```
 

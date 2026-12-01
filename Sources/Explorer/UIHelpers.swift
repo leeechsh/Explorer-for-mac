@@ -119,19 +119,37 @@ final class IconCache {
 
 @MainActor
 enum Formats {
+    /// 날짜는 앱 표시 언어를 따른다. 앱이 영어로 떠 있는데 날짜만 시스템 지역 형식이면 어색하다.
+    private static var locale: Locale {
+        switch AppLanguage.code {
+        case "en": return Locale(identifier: "en_US")
+        case "ko": return Locale(identifier: "ko_KR")
+        default: return Locale(identifier: AppLanguage.code)
+        }
+    }
+
     /// Windows 자세히 보기 식 날짜. 한국어 "2026-11-01 오후 3:24", 영어 "11/1/2026 3:24 PM".
+    /// 그 밖의 언어는 그 언어의 짧은 날짜와 시각.
     static let date: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "ko_KR")
-        f.dateFormat = AppLanguage.isEnglish ? "M/d/yyyy h:mm a" : "yyyy-MM-dd a h:mm"
+        f.locale = locale
+        switch AppLanguage.code {
+        case "en": f.dateFormat = "M/d/yyyy h:mm a"
+        case "ko": f.dateFormat = "yyyy-MM-dd a h:mm"
+        default: f.setLocalizedDateFormatFromTemplate("yMdjmm")
+        }
         return f
     }()
 
     /// 속성 창 날짜. 영어는 "Sunday, November 1, 2026, 3:24:05 PM".
     static let longDate: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: AppLanguage.isEnglish ? "en_US" : "ko_KR")
-        f.dateFormat = AppLanguage.isEnglish ? "EEEE, MMMM d, yyyy, h:mm:ss a" : "yyyy년 M월 d일 EEEE, a h:mm:ss"
+        f.locale = locale
+        switch AppLanguage.code {
+        case "en": f.dateFormat = "EEEE, MMMM d, yyyy, h:mm:ss a"
+        case "ko": f.dateFormat = "yyyy년 M월 d일 EEEE, a h:mm:ss"
+        default: f.setLocalizedDateFormatFromTemplate("yMMMMdEEEEjmmss")
+        }
         return f
     }()
 

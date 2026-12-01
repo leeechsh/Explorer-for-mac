@@ -81,7 +81,7 @@ Explorer for Mac 让你在原生 Mac 应用中保留 Windows 的使用习惯。
 
 ### 地道的 Mac 应用
 - 浅色、深色或跟随系统主题。
-- 支持英文和韩文，跟随系统语言。
+- 支持简体中文、英文、韩文、日文和西班牙文，跟随系统语言。
 - 通用二进制，同时支持 Apple 芯片和 Intel。
 - 使用 Developer ID 签名，并经过 Apple 公证。
 - 无遥测、无网络访问、无需账户。
@@ -99,11 +99,11 @@ Explorer for Mac 让你在原生 Mac 应用中保留 Windows 的使用习惯。
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/tabs.png" alt="打开了多个标签页并显示滚动箭头"></td>
-    <td width="50%"><img src="docs/images/korean-dark.png" alt="深色模式下的韩文界面"></td>
+    <td width="50%"><img src="docs/images/chinese-dark.png" alt="深色模式下的简体中文界面"></td>
   </tr>
   <tr>
     <td align="center">打开很多时可以滚动的<b>标签页</b></td>
-    <td align="center">跟随系统语言的<b>韩文</b>界面</td>
+    <td align="center">跟随系统语言的<b>简体中文</b>界面</td>
   </tr>
 </table>
 
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>支持哪些语言？</b></summary>
 
-应用界面目前只支持英文和韩文，并跟随系统语言；系统语言为其他语言时显示英文。
+应用界面支持简体中文、英文、韩文、日文和西班牙文，并跟随系统语言；系统语言为其他语言时显示英文。
 翻译文件位于 `Resources/*.lproj`，欢迎贡献新的语言。
 </details>
 
@@ -250,6 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
+  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
 scripts/          Build, packaging and translation checks
 ```
 

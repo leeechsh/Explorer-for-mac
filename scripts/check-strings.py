@@ -128,14 +128,22 @@ def placeholders(text):
     return result
 
 
-def check(directory, function, filename):
+def languages():
+    """Every translated language. Korean is the source text, so ko.lproj stays empty."""
+    return sorted(p.name for p in (ROOT / "Resources").glob("*.lproj") if p.name != "ko.lproj")
+
+
+def check(directory, function, filename, language):
     keys, errors = source_keys(ROOT / "Sources" / directory, function)
-    path = ROOT / "Resources" / "en.lproj" / filename
+    if function == "L":
+        keys.add("__language__")
+    filename = f"{language}/{filename}"
+    path = ROOT / "Resources" / filename
     table, table_errors = translations(path)
     errors.extend(table_errors)
     missing = keys - table.keys()
     extra = table.keys() - keys
-    print(f"{function}: {len(keys)} source keys, {len(table)} translations, "
+    print(f"{filename} {function}: {len(keys)} source keys, {len(table)} translations, "
           f"{len(missing)} missing, {len(extra)} extra")
     for key in sorted(missing):
         print(f"  MISSING {key!r}")
@@ -153,15 +161,14 @@ def check(directory, function, filename):
 
 def main():
     failed = False
-    for directory, function, filename in (
-        ("ExplorerCore", "CL", "Core.strings"),
-        ("Explorer", "L", "Localizable.strings"),
-    ):
-        try:
-            failed |= check(directory, function, filename)
-        except (OSError, ValueError) as error:
-            print(f"ERROR: {error}", file=sys.stderr)
-            failed = True
+    tables = (("ExplorerCore", "CL", "Core.strings"), ("Explorer", "L", "Localizable.strings"))
+    for language in languages():
+        for directory, function, filename in tables:
+            try:
+                failed |= check(directory, function, filename, language)
+            except (OSError, ValueError) as error:
+                print(f"ERROR: {error}", file=sys.stderr)
+                failed = True
     return int(failed)
 
 

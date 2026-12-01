@@ -81,7 +81,7 @@ Explorer for Mac なら、Windows での操作の感覚をそのままネイテ�
 
 ### ネイティブな Mac アプリ
 - ライト、ダーク、システム設定に合わせたテーマ。
-- システムの言語に合わせて英語と韓国語で表示。
+- システムの言語に合わせて日本語、英語、韓国語、中国語（簡体字）、スペイン語で表示。
 - Apple シリコンと Intel に対応したユニバーサルバイナリ。
 - Developer ID で署名済み、Apple による公証済み。
 - テレメトリなし、ネットワークアクセスなし、アカウント不要。
@@ -99,11 +99,11 @@ Explorer for Mac なら、Windows での操作の感覚をそのままネイテ�
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/tabs.png" alt="スクロール矢印付きで多数のタブを開いた状態"></td>
-    <td width="50%"><img src="docs/images/korean-dark.png" alt="ダークモードの韓国語インターフェイス"></td>
+    <td width="50%"><img src="docs/images/japanese.png" alt="日本語インターフェイスの詳細表示"></td>
   </tr>
   <tr>
     <td align="center">たくさん開くとスクロールできる<b>タブ</b></td>
-    <td align="center">システムの言語に合わせた<b>韓国語</b>インターフェイス</td>
+    <td align="center">システムの言語に合わせた<b>日本語</b>インターフェイス</td>
   </tr>
 </table>
 
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>どの言語に対応していますか？</b></summary>
 
-アプリの表示言語は英語と韓国語のみで、システムの言語に従います。それ以外の言語のシステムでは英語で表示されます。
+アプリは日本語、英語、韓国語、中国語（簡体字）、スペイン語で表示でき、システムの言語に従います。それ以外の言語のシステムでは英語で表示されます。
 翻訳ファイルは `Resources/*.lproj` にあり、新しい言語の追加を歓迎しています。
 </details>
 
@@ -250,6 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
+  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
 scripts/          Build, packaging and translation checks
 ```
 
