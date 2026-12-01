@@ -1,5 +1,7 @@
 <div align="center">
 
+[English](README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
 <img src="docs/images/icon.png" width="128" alt="탐색기 아이콘">
 
 # Explorer for Mac
@@ -18,8 +20,7 @@ Enter 로 열고, F2 로 이름을 바꾸고, 잘라내기와 붙여넣기가 �
 [**내려받기**](https://github.com/vp-k/explorer-for-mac/releases/latest) ·
 [기능](#기능) ·
 [단축키](#단축키) ·
-[직접 빌드](#직접-빌드) ·
-[English](README.md)
+[직접 빌드](#직접-빌드)
 
 <br>
 
@@ -202,7 +203,8 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>어떤 언어를 지원하나요?</b></summary>
 
-영어와 한국어입니다. 시스템 언어를 따릅니다.
+앱 화면은 영어와 한국어입니다. 시스템 언어를 따르고, 그 밖의 언어에서는 영어로 보입니다.
+README 는 일곱 개 언어로 읽을 수 있습니다.
 번역은 `Resources/*.lproj` 에 있습니다. 새 언어 기여를 환영합니다.
 </details>
 

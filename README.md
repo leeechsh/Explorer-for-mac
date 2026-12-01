@@ -1,5 +1,7 @@
 <div align="center">
 
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
 <img src="docs/images/icon.png" width="128" alt="Explorer for Mac icon">
 
 # Explorer for Mac
@@ -18,8 +20,7 @@ All of it in a clean, native Mac window.
 [**Download**](https://github.com/vp-k/explorer-for-mac/releases/latest) ·
 [Features](#features) ·
 [Shortcuts](#keyboard-shortcuts) ·
-[Build from source](#build-from-source) ·
-[한국어](README.ko.md)
+[Build from source](#build-from-source)
 
 <br>
 
@@ -201,7 +202,8 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>Which languages are supported?</b></summary>
 
-English and Korean. The app follows your system language.
+The app itself is in English and Korean. It follows your system language and falls back to English.
+This README is available in seven languages.
 Translations live in `Resources/*.lproj`, and new languages are welcome.
 </details>
 
