@@ -60,7 +60,7 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 - **Type any path.** Accepts `~`, Windows-style backslashes and `%USERPROFILE%`.
 - **Tabs.** Open folders in new tabs, drag to reorder and switch with <kbd>Ctrl</kbd> <kbd>Tab</kbd>.
 - **Navigation pane** with Home, Quick access, This Mac with drive usage, and Trash.
-- **Quick access.** Pin a folder by dragging it in, from the right-click menu, or pin the folder you are in.
+- **Quick access.** Pin a folder by dragging it in, from the right-click menu, or pin the folder you are in. Drag pinned folders to reorder them.
 - **This Mac view.** Standard folders and every drive with its free space, like This PC on Windows.
 
 ### Files
