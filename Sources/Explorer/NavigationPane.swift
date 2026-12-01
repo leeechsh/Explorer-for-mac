@@ -356,10 +356,22 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
         onNavigate?(url)
     }
 
+    // MARK: 끌기
+
+    /// 고정 항목만 끌 수 있다. 빠른 액세스 안에서 순서를 바꾸는 용도다.
+    func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
+        guard let node = item as? NavNode, node.kind == .pinned, let url = node.url else { return nil }
+        return url as NSURL
+    }
+
     // MARK: 놓기 (F10)
 
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo,
                      proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
+        // 탐색 창에서 끈 고정 항목은 빠른 액세스 안에서 순서만 바꾼다. 실제 폴더를 옮기거나 버리지 않는다.
+        // 다른 창의 탐색 창에서 끈 것도 같다. 고정 목록은 모든 창이 함께 쓴다.
+        let fromPane = info.draggingSource is NavOutlineView
+        if fromPane, (item as? NavNode) !== quickAccess { return [] }
         // 빠른 액세스 머리글이나 고정 항목 사이에 폴더를 놓으면 고정한다 (Windows 와 같음).
         if (item as? NavNode) === quickAccess {
             guard !Self.folders(in: info).isEmpty else { return [] }
@@ -369,7 +381,11 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
         }
         guard let node = item as? NavNode, index == NSOutlineViewDropOnItemIndex,
               let url = node.url, !Location.isThisMac(url) else { return [] }
-        if node.kind == .trash { return .move }
+        if node.kind == .trash {
+            // 끄는 쪽이 이동을 허용할 때만 휴지통으로 보낸다.
+            let mask = info.draggingSourceOperationMask
+            return mask.contains(.move) || mask.contains(.generic) ? .move : []
+        }
         return DragPolicy.operation(for: info, urls: DragPolicy.fileURLs(from: info.draggingPasteboard), destination: url)
     }
 
@@ -449,6 +465,12 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
 @MainActor
 final class NavOutlineView: NSOutlineView {
     weak var pane: NavigationPane?
+
+    /// 고정 항목 끌기는 순서 바꾸기 전용이다. 앱 밖이나 파일 목록에서 실제 폴더 이동, 복사가 되지 않게 연결만 허용한다.
+    override func draggingSession(_ session: NSDraggingSession,
+                                  sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        context == .withinApplication ? .link : []
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
