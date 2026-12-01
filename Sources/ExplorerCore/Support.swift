@@ -18,11 +18,12 @@ public struct FileClipboard: Sendable, Equatable {
 public enum SizeFormatter {
     /// Windows 자세히 보기 식 크기 표기. KB 단위로 올림하고 천 단위 구분을 넣는다.
     /// 0B → "0 KB", 1B → "1 KB", 1025B → "2 KB", 1_263_616B → "1,234 KB".
-    public static func explorerSize(_ bytes: Int64) -> String {
+    /// locale 은 숫자 구분 기호만 바꾼다. 기본값은 "1,234" 처럼 고정 형식.
+    public static func explorerSize(_ bytes: Int64, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         let bytes = max(0, bytes)
         let kilobytes = bytes / 1024 + (bytes % 1024 == 0 ? 0 : 1)
         let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.locale = locale
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = true
         formatter.groupingSize = 3
@@ -30,13 +31,15 @@ public enum SizeFormatter {
         return "\(formatter.string(from: NSNumber(value: kilobytes)) ?? String(kilobytes)) KB"
     }
     /// 상태 표시줄/속성 창용: "1.5 MB", "3.2 GB".
-    public static func humanSize(_ bytes: Int64) -> String {
+    public static func humanSize(_ bytes: Int64, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         let units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"]
         var value = Double(max(0, bytes))
         var index = 0
         while value >= 1024 && index < units.count - 1 { value /= 1024; index += 1 }
         let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
         formatter.maximumFractionDigits = index == 0 ? 0 : 1
         formatter.minimumFractionDigits = 0
         return "\(formatter.string(from: NSNumber(value: value)) ?? String(value)) \(units[index])"

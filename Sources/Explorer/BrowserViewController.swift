@@ -564,7 +564,7 @@ final class BrowserViewController: NSViewController {
         let bytes = selected.reduce(Int64(0)) { $0 + ($1.isNavigable ? 0 : ($1.size ?? 0)) }
         let count = isThisMac ? thisMacView.itemCount : fileList.items.count
         statusBar.update(count: count, selectedCount: selected.count,
-                         selectedSize: bytes > 0 ? SizeFormatter.humanSize(bytes) : nil)
+                         selectedSize: bytes > 0 ? Formats.humanSize(bytes) : nil)
         statusBar.setMode(viewMode)
     }
 

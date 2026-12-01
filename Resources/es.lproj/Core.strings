@@ -24,4 +24,4 @@
 "%@\n숨김 백업 실패: %@" = "%@\nError en la copia de seguridad oculta: %@";
 "안전한 백업 폴더가 없습니다: %@" = "No hay ninguna carpeta de copia de seguridad segura disponible: %@";
 "같은 볼륨에 백업 폴더가 없습니다: %@" = "No hay ninguna carpeta de copia de seguridad disponible en el mismo volumen: %@";
-"ZIP 파일 이름 헤더를 확인할 수 없습니다." = "No se pueden verificar los encabezados de nombre de archivo ZIP.";
+"ZIP 파일 이름 헤더를 확인할 수 없습니다." = "No se pueden verificar los nombres de archivo en los encabezados del ZIP.";

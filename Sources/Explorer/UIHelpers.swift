@@ -120,13 +120,13 @@ final class IconCache {
 @MainActor
 enum Formats {
     /// 날짜는 앱 표시 언어를 따른다. 앱이 영어로 떠 있는데 날짜만 시스템 지역 형식이면 어색하다.
-    private static var locale: Locale {
+    static let locale: Locale = {
         switch AppLanguage.code {
         case "en": return Locale(identifier: "en_US")
         case "ko": return Locale(identifier: "ko_KR")
         default: return Locale(identifier: AppLanguage.code)
         }
-    }
+    }()
 
     /// Windows 자세히 보기 식 날짜. 한국어 "2026-11-01 오후 3:24", 영어 "11/1/2026 3:24 PM".
     /// 그 밖의 언어는 그 언어의 짧은 날짜와 시각.
@@ -155,9 +155,14 @@ enum Formats {
 
     static let number: NumberFormatter = {
         let f = NumberFormatter()
+        f.locale = locale
         f.numberStyle = .decimal
         return f
     }()
+
+    /// 크기 표기. 소수점과 천 단위 구분 기호가 앱 표시 언어를 따른다 (스페인어 "93,3 GB").
+    static func explorerSize(_ bytes: Int64) -> String { SizeFormatter.explorerSize(bytes, locale: locale) }
+    static func humanSize(_ bytes: Int64) -> String { SizeFormatter.humanSize(bytes, locale: locale) }
 
     static func dateString(_ date: Date?) -> String { date.map { Formats.date.string(from: $0) } ?? "" }
 

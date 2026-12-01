@@ -116,7 +116,7 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
                 FolderSizeCalculator.stats(for: urls, isCancelled: { token.isCancelled })
             }.value
             guard let self, !token.isCancelled else { return }
-            self.sizeValue.stringValue = L("%1$@ (%2$@ 바이트)", SizeFormatter.humanSize(stats.totalBytes), Formats.bytes(stats.totalBytes))
+            self.sizeValue.stringValue = L("%1$@ (%2$@ 바이트)", Formats.humanSize(stats.totalBytes), Formats.bytes(stats.totalBytes))
             self.containsValue.stringValue = L("파일 %1$@개, 폴더 %2$@개", Formats.bytes(Int64(stats.fileCount)), Formats.bytes(Int64(stats.folderCount)))
         }
     }

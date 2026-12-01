@@ -397,7 +397,7 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
         case Column.type:
             text.stringValue = item.typeDescription
         case Column.size:
-            text.stringValue = item.isNavigable ? "" : item.size.map(SizeFormatter.explorerSize) ?? ""
+            text.stringValue = item.isNavigable ? "" : item.size.map(Formats.explorerSize) ?? ""
         case Column.folder:
             text.stringValue = Formats.folderPath(item.url)
             text.toolTip = item.url.deletingLastPathComponent().path

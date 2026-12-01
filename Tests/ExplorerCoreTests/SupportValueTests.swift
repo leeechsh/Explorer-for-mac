@@ -22,6 +22,14 @@ final class SupportValueTests: XCTestCase {
         XCTAssertEqual(SizeFormatter.humanSize(Int64.max), "8 EB")
     }
 
+    func testSizesUseLocaleSeparators() {
+        let spanish = Locale(identifier: "es")
+        XCTAssertEqual(SizeFormatter.humanSize(1536, locale: spanish), "1,5 KB")
+        XCTAssertEqual(SizeFormatter.humanSize(1023, locale: spanish), "1023 B")
+        XCTAssertEqual(SizeFormatter.explorerSize(1_263_616 * 1000, locale: spanish), "1.234.000 KB")
+        XCTAssertEqual(SizeFormatter.humanSize(1536, locale: Locale(identifier: "ja")), "1.5 KB")
+    }
+
     func testWildcardWithoutGlobUsesCaseInsensitiveSubstring() {
         XCTAssertTrue(WildcardMatcher.matches("Report.TXT", pattern: "PORT"))
         XCTAssertTrue(WildcardMatcher.matches("보고서.txt", pattern: "보고"))

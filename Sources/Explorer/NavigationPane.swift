@@ -580,6 +580,6 @@ final class CapacityBar: NSView {
     }
 
     static func caption(for volume: VolumeInfo) -> String {
-        L("%1$@ 중 %2$@ 사용 가능", SizeFormatter.humanSize(volume.totalBytes), SizeFormatter.humanSize(volume.availableBytes))
+        L("%1$@ 중 %2$@ 사용 가능", Formats.humanSize(volume.totalBytes), Formats.humanSize(volume.availableBytes))
     }
 }
