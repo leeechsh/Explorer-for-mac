@@ -109,6 +109,16 @@ Explorer for Mac 让你在原生 Mac 应用中保留 Windows 的使用习惯。
 
 ## 安装
 
+使用 [Homebrew](https://brew.sh)：
+
+```sh
+brew install --cask vp-k/tap/explorer-for-mac
+```
+
+之后可用 `brew upgrade --cask explorer-for-mac` 更新。
+
+或手动安装：
+
 1. 从[最新版本](https://github.com/vp-k/explorer-for-mac/releases/latest)下载 `Explorer-x.y.z.zip`。
 2. 解压后将 **Explorer.app** 拖入**应用程序**文件夹。
 3. 打开它。

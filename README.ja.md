@@ -109,6 +109,16 @@ Explorer for Mac なら、Windows での操作の感覚をそのままネイテ�
 
 ## インストール
 
+[Homebrew](https://brew.sh) を使う場合：
+
+```sh
+brew install --cask vp-k/tap/explorer-for-mac
+```
+
+アップデートは `brew upgrade --cask explorer-for-mac` で行えます。
+
+手動でインストールする場合：
+
 1. [最新リリース](https://github.com/vp-k/explorer-for-mac/releases/latest)から `Explorer-x.y.z.zip` をダウンロードします。
 2. 解凍して、**Explorer.app** を**アプリケーション**フォルダーにドラッグします。
 3. アプリを開きます。

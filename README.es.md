@@ -109,6 +109,16 @@ No es un port ni un envoltorio web. Está escrita en Swift con AppKit, se abre a
 
 ## Instalación
 
+Con [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask vp-k/tap/explorer-for-mac
+```
+
+Para actualizar más adelante: `brew upgrade --cask explorer-for-mac`.
+
+O instálala manualmente:
+
 1. Descarga `Explorer-x.y.z.zip` desde la [última versión](https://github.com/vp-k/explorer-for-mac/releases/latest).
 2. Descomprímelo y arrastra **Explorer.app** a tu carpeta **Aplicaciones**.
 3. Ábrela.

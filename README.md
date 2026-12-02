@@ -109,6 +109,16 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 
 ## Installation
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask vp-k/tap/explorer-for-mac
+```
+
+Update later with `brew upgrade --cask explorer-for-mac`.
+
+Or install it manually:
+
 1. Download `Explorer-x.y.z.zip` from the [latest release](https://github.com/vp-k/explorer-for-mac/releases/latest).
 2. Unzip it and drag **Explorer.app** into your **Applications** folder.
 3. Open it.

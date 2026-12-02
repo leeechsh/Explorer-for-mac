@@ -110,6 +110,16 @@ Explorer for Mac 은 Windows 습관을 그대로 살린 Mac 앱입니다.
 
 ## 설치
 
+[Homebrew](https://brew.sh) 를 쓰면 한 줄로 설치합니다.
+
+```sh
+brew install --cask vp-k/tap/explorer-for-mac
+```
+
+업데이트는 `brew upgrade --cask explorer-for-mac` 로 합니다.
+
+직접 설치하려면 이렇게 합니다.
+
 1. [최신 릴리스](https://github.com/vp-k/explorer-for-mac/releases/latest)에서 `Explorer-x.y.z.zip` 을 받습니다.
 2. 압축을 풀고 **Explorer.app** 을 **응용 프로그램** 폴더로 옮깁니다.
 3. 실행합니다.

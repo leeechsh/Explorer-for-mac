@@ -109,6 +109,16 @@ Ce n'est ni un portage ni une surcouche web. Elle est écrite en Swift avec AppK
 
 ## Installation
 
+Avec [Homebrew](https://brew.sh) :
+
+```sh
+brew install --cask vp-k/tap/explorer-for-mac
+```
+
+Pour mettre à jour plus tard : `brew upgrade --cask explorer-for-mac`.
+
+Ou installez-la manuellement :
+
 1. Téléchargez `Explorer-x.y.z.zip` depuis la [dernière version](https://github.com/vp-k/explorer-for-mac/releases/latest).
 2. Décompressez-le et faites glisser **Explorer.app** dans votre dossier **Applications**.
 3. Ouvrez-la.

@@ -22,3 +22,4 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     spctl --assess --type execute --verbose build/Explorer.app
 fi
 shasum -a 256 "$ZIP"
+echo "==> 다음 단계: GitHub 릴리스 v$VERSION 에 $ZIP 을 올린 뒤 scripts/update-tap.sh $VERSION"

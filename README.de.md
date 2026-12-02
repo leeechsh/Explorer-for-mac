@@ -109,6 +109,16 @@ Es ist keine Portierung und kein Web-Wrapper. Die App ist in Swift mit AppKit ge
 
 ## Installation
 
+Mit [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask vp-k/tap/explorer-for-mac
+```
+
+Später aktualisierst du mit `brew upgrade --cask explorer-for-mac`.
+
+Oder manuell installieren:
+
 1. Lade `Explorer-x.y.z.zip` von der [neuesten Version](https://github.com/vp-k/explorer-for-mac/releases/latest) herunter.
 2. Entpacke die Datei und ziehe **Explorer.app** in deinen Ordner **Programme**.
 3. Öffne die App.
