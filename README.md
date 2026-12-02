@@ -84,7 +84,7 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 - English, Korean, Japanese, Simplified Chinese, Spanish, German and French, following your system language.
 - Universal binary for Apple silicon and Intel.
 - Signed with a Developer ID and notarized by Apple.
-- No telemetry, no network access, no account.
+- Tells you when a new version is out. No telemetry, no account.
 
 ## Screenshots
 
@@ -220,7 +220,9 @@ Translations live in `Resources/*.lproj`, and new languages are welcome.
 <details>
 <summary><b>Does it collect any data?</b></summary>
 
-No. The app has no analytics and makes no network requests.
+No. The app has no analytics.
+Its only network request is a daily check of the latest version on GitHub, which sends nothing but the app version.
+Turn it off with **Explorer ▸ Check for Updates Automatically**.
 </details>
 
 ## Build from source

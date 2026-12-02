@@ -204,3 +204,18 @@
 "확인" = "Aceptar";
 "휴지통" = "Papelera";
 "휴지통으로 이동" = "Mover a la Papelera";
+
+/* 업데이트 확인 */
+"업데이트 확인…" = "Buscar actualizaciones…";
+"자동으로 업데이트 확인" = "Buscar actualizaciones automáticamente";
+"업데이트를 확인할 수 없습니다." = "No se pueden buscar actualizaciones.";
+"인터넷 연결을 확인한 뒤 다시 시도하세요." = "Comprueba tu conexión a internet e inténtalo de nuevo.";
+"최신 버전을 사용하고 있습니다." = "Tienes la última versión.";
+"탐색기 %@ 이(가) 최신 버전입니다." = "Explorador %@ es la versión más reciente.";
+"새 버전의 탐색기가 있습니다." = "Hay una nueva versión de Explorador.";
+"탐색기 %1$@ 을(를) 사용할 수 있습니다. 지금 버전은 %2$@ 입니다." = "Explorador %1$@ está disponible. Tienes la versión %2$@.";
+"Homebrew 로 설치했다면 터미널에서 업데이트하세요." = "¿Lo instalaste con Homebrew? Actualízalo en Terminal:";
+"명령 복사" = "Copiar comando";
+"내려받기" = "Descargar";
+"나중에" = "Más tarde";
+"이 버전 건너뛰기" = "Omitir esta versión";

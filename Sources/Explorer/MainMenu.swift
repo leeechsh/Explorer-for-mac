@@ -45,6 +45,8 @@ enum MainMenu {
     private static func appMenu() -> NSMenu {
         let menu = NSMenu(title: L("탐색기"))
         add(menu, L("탐색기 정보"), #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+        add(menu, L("업데이트 확인…"), #selector(UpdateController.checkForUpdates(_:)), target: UpdateController.shared)
+        add(menu, L("자동으로 업데이트 확인"), #selector(UpdateController.toggleAutomaticChecks(_:)), target: UpdateController.shared)
         menu.addItem(.separator())
         let services = NSMenu(title: L("서비스"))
         add(menu, L("서비스"), nil).submenu = services

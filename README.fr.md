@@ -84,7 +84,7 @@ Ce n'est ni un portage ni une surcouche web. Elle est écrite en Swift avec AppK
 - Français, anglais, coréen, japonais, chinois simplifié, espagnol et allemand, selon la langue du système.
 - Binaire universel pour Apple silicon et Intel.
 - Signée avec un Developer ID et notarisée par Apple.
-- Aucune télémétrie, aucun accès réseau, aucun compte.
+- Vous prévient quand une nouvelle version sort. Aucune télémétrie, aucun compte.
 
 ## Captures d'écran
 
@@ -219,7 +219,9 @@ Les traductions se trouvent dans `Resources/*.lproj`, et les nouvelles langues s
 <details>
 <summary><b>Collecte-t-elle des données ?</b></summary>
 
-Non. L'app ne contient aucun outil d'analyse et n'effectue aucune requête réseau.
+Non. L'app ne contient aucun outil d'analyse.
+Sa seule requête réseau est une vérification quotidienne de la dernière version sur GitHub, qui n'envoie que la version de l'app.
+Vous pouvez la désactiver dans **Explorateur ▸ Rechercher automatiquement les mises à jour**.
 </details>
 
 ## Compiler depuis les sources

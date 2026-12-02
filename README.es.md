@@ -84,7 +84,7 @@ No es un port ni un envoltorio web. Está escrita en Swift con AppKit, se abre a
 - Español, inglés, coreano, japonés, chino simplificado, alemán y francés, según el idioma del sistema.
 - Binario universal para Apple silicon e Intel.
 - Firmada con un Developer ID y notarizada por Apple.
-- Sin telemetría, sin acceso a la red, sin cuenta.
+- Te avisa cuando hay una nueva versión. Sin telemetría, sin cuenta.
 
 ## Capturas de pantalla
 
@@ -219,7 +219,9 @@ Las traducciones están en `Resources/*.lproj`, y los nuevos idiomas son bienven
 <details>
 <summary><b>¿Recopila algún dato?</b></summary>
 
-No. La app no tiene analíticas y no hace ninguna solicitud de red.
+No. La app no tiene analíticas.
+Su única solicitud de red es comprobar una vez al día la última versión en GitHub, y solo envía la versión de la app.
+Puedes desactivarlo en **Explorador ▸ Buscar actualizaciones automáticamente**.
 </details>
 
 ## Compilar desde el código fuente

@@ -204,3 +204,18 @@
 "확인" = "OK";
 "휴지통" = "Trash";
 "휴지통으로 이동" = "Move to Trash";
+
+/* 업데이트 확인 */
+"업데이트 확인…" = "Check for Updates…";
+"자동으로 업데이트 확인" = "Check for Updates Automatically";
+"업데이트를 확인할 수 없습니다." = "Can’t check for updates.";
+"인터넷 연결을 확인한 뒤 다시 시도하세요." = "Check your internet connection and try again.";
+"최신 버전을 사용하고 있습니다." = "You’re up to date.";
+"탐색기 %@ 이(가) 최신 버전입니다." = "Explorer %@ is the latest version.";
+"새 버전의 탐색기가 있습니다." = "A new version of Explorer is available.";
+"탐색기 %1$@ 을(를) 사용할 수 있습니다. 지금 버전은 %2$@ 입니다." = "Explorer %1$@ is available. You have %2$@.";
+"Homebrew 로 설치했다면 터미널에서 업데이트하세요." = "Installed with Homebrew? Update in Terminal:";
+"명령 복사" = "Copy Command";
+"내려받기" = "Download";
+"나중에" = "Later";
+"이 버전 건너뛰기" = "Skip This Version";

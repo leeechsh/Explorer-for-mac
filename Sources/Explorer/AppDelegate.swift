@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         NSApp.activate()
+        UpdateController.shared.checkInBackgroundIfDue()
     }
 
     /// `open Explorer.app --args <폴더>` 또는 실행 파일 인자로 받은 시작 폴더. 없거나 폴더가 아니면 nil.
@@ -104,7 +105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quit = quitWhenIdle || (terminateWhenIdle && controllers.isEmpty)
         quitWhenIdle = false
         terminateWhenIdle = false
-        if quit { NSApp.terminate(nil) }
+        if quit { NSApp.terminate(nil); return }
+        UpdateController.shared.showPendingIfAny()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

@@ -84,7 +84,7 @@ Es ist keine Portierung und kein Web-Wrapper. Die App ist in Swift mit AppKit ge
 - Deutsch, Englisch, Koreanisch, Japanisch, vereinfachtes Chinesisch, Spanisch und Französisch, passend zu deiner Systemsprache.
 - Universal Binary für Apple Silicon und Intel.
 - Mit einer Developer ID signiert und von Apple notarisiert.
-- Keine Telemetrie, kein Netzwerkzugriff, kein Konto.
+- Meldet sich, wenn eine neue Version erscheint. Keine Telemetrie, kein Konto.
 
 ## Screenshots
 
@@ -219,7 +219,9 @@ Die Übersetzungen liegen in `Resources/*.lproj`, und neue Sprachen sind willkom
 <details>
 <summary><b>Sammelt die App irgendwelche Daten?</b></summary>
 
-Nein. Die App enthält keine Analysefunktionen und stellt keine Netzwerkanfragen.
+Nein. Die App enthält keine Analysefunktionen.
+Ihre einzige Netzwerkanfrage ist eine tägliche Prüfung der neuesten Version auf GitHub, bei der nur die App-Version übermittelt wird.
+Du kannst sie unter **Explorer ▸ Automatisch nach Updates suchen** ausschalten.
 </details>
 
 ## Aus dem Quellcode bauen
