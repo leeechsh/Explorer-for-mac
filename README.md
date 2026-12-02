@@ -81,7 +81,7 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 
 ### A real Mac app
 - Light, dark or system theme.
-- English, Korean, Japanese, Simplified Chinese and Spanish, following your system language.
+- English, Korean, Japanese, Simplified Chinese, Spanish, German and French, following your system language.
 - Universal binary for Apple silicon and Intel.
 - Signed with a Developer ID and notarized by Apple.
 - No telemetry, no network access, no account.
@@ -202,8 +202,8 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>Which languages are supported?</b></summary>
 
-The app itself is in English, Korean, Japanese, Simplified Chinese and Spanish. It follows your system language and falls back to English.
-This README is available in seven languages.
+The app itself is in English, Korean, Japanese, Simplified Chinese, Spanish, German and French. It follows your system language and falls back to English.
+This README is available in the same seven languages.
 Translations live in `Resources/*.lproj`, and new languages are welcome.
 </details>
 
@@ -251,7 +251,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
-  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
+  ja, zh-Hans, es, de, fr.lproj/   Japanese, Simplified Chinese, Spanish, German and French strings
 scripts/          Build, packaging and translation checks
 ```
 

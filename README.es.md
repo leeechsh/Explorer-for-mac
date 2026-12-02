@@ -60,7 +60,7 @@ No es un port ni un envoltorio web. Está escrita en Swift con AppKit, se abre a
 - **Escribe cualquier ruta.** Acepta `~`, barras invertidas al estilo de Windows y `%USERPROFILE%`.
 - **Pestañas.** Abre carpetas en pestañas nuevas, arrástralas para reordenarlas y cambia entre ellas con <kbd>Ctrl</kbd> <kbd>Tab</kbd>.
 - **Panel de navegación** con Inicio, Acceso rápido, Este Mac con el uso de cada unidad y Papelera.
-- **Acceso rápido.** Ancla una carpeta arrastrándola, desde el menú contextual, o ancla la carpeta en la que estás.
+- **Acceso rápido.** Ancla una carpeta arrastrándola, desde el menú contextual, o ancla la carpeta en la que estás. Arrastra las carpetas ancladas para reordenarlas.
 - **Vista Este Mac.** Las carpetas estándar y todas las unidades con su espacio libre, como Este equipo en Windows.
 
 ### Archivos
@@ -81,7 +81,7 @@ No es un port ni un envoltorio web. Está escrita en Swift con AppKit, se abre a
 
 ### Una app de Mac de verdad
 - Tema claro, oscuro o del sistema.
-- Español, inglés, coreano, japonés y chino simplificado, según el idioma del sistema.
+- Español, inglés, coreano, japonés, chino simplificado, alemán y francés, según el idioma del sistema.
 - Binario universal para Apple silicon e Intel.
 - Firmada con un Developer ID y notarizada por Apple.
 - Sin telemetría, sin acceso a la red, sin cuenta.
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>¿Qué idiomas admite?</b></summary>
 
-La interfaz de la app está disponible en español, inglés, coreano, japonés y chino simplificado, y sigue el idioma del sistema. Con cualquier otro idioma del sistema, se muestra en inglés.
+La interfaz de la app está disponible en español, inglés, coreano, japonés, chino simplificado, alemán y francés, y sigue el idioma del sistema. Con cualquier otro idioma del sistema, se muestra en inglés.
 Las traducciones están en `Resources/*.lproj`, y los nuevos idiomas son bienvenidos.
 </details>
 
@@ -250,7 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
-  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
+  ja, zh-Hans, es, de, fr.lproj/   Japanese, Simplified Chinese, Spanish, German and French strings
 scripts/          Build, packaging and translation checks
 ```
 

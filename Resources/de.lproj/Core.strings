@@ -1,0 +1,27 @@
+/* Core 독일어 문구. 키는 소스의 한국어 원문이다. */
+
+/* File and folder names */
+"%@ - 복사본" = "%@ - Kopie";
+"새 폴더" = "Neuer Ordner";
+"새 텍스트 문서.txt" = "Neues Textdokument.txt";
+"파일 폴더" = "Dateiordner";
+"파일" = "Datei";
+"홈" = "Start";
+
+/* File operation errors */
+"잘못된 이름입니다: %@" = "Der Name ist ungültig: %@";
+"같은 이름의 항목이 이미 있습니다: %@" = "Ein Element mit diesem Namen ist bereits vorhanden: %@";
+"대상 폴더가 원본 폴더 안에 있습니다: %@" = "Der Zielordner befindet sich im Quellordner: %@";
+"대상 항목이 원본을 포함하고 있습니다: %@" = "Das Zielelement enthält die Quelle: %@";
+"항목을 찾을 수 없습니다: %@" = "Element nicht gefunden: %@";
+"파일 작업이 취소되었습니다." = "Der Dateivorgang wurde abgebrochen.";
+"영구 삭제 실패: %@\n%@\n삭제 완료:\n%@" = "Endgültiges Löschen fehlgeschlagen: %@\n%@\nGelöscht:\n%@";
+"압축할 항목이 없습니다." = "Keine Elemente zum Komprimieren vorhanden.";
+"폴더가 아닙니다: %@" = "Kein Ordner: %@";
+"압축 작업에 실패했습니다 (%d)." = "Der Archivvorgang ist fehlgeschlagen (%d).";
+"%@\n복구 실패: %@" = "%@\nWiederherstellen fehlgeschlagen: %@";
+"휴지통 위치를 확인할 수 없습니다: %@" = "Der Ort des Papierkorbs kann nicht ermittelt werden: %@";
+"%@\n숨김 백업 실패: %@" = "%@\nVerstecktes Backup fehlgeschlagen: %@";
+"안전한 백업 폴더가 없습니다: %@" = "Kein sicherer Backup-Ordner verfügbar: %@";
+"같은 볼륨에 백업 폴더가 없습니다: %@" = "Kein Backup-Ordner auf demselben Volume verfügbar: %@";
+"ZIP 파일 이름 헤더를 확인할 수 없습니다." = "Die Dateinamen-Header der ZIP-Datei können nicht überprüft werden.";

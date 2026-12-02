@@ -60,7 +60,7 @@ Explorer for Mac なら、Windows での操作の感覚をそのままネイテ�
 - **どんなパスでも入力可能。** `~`、Windows 形式のバックスラッシュ、`%USERPROFILE%` にも対応しています。
 - **タブ。** フォルダーを新しいタブで開き、ドラッグで並べ替え、<kbd>Ctrl</kbd> <kbd>Tab</kbd> で切り替えられます。
 - **ナビゲーション ウィンドウ**には、ホーム、クイック アクセス、ドライブの使用量付きの「この Mac」、ゴミ箱があります。
-- **クイック アクセス。** フォルダーをドラッグするか右クリックメニューからピン留めでき、今開いているフォルダーもピン留めできます。
+- **クイック アクセス。** フォルダーをドラッグするか右クリックメニューからピン留めでき、今開いているフォルダーもピン留めできます。ピン留めしたフォルダーはドラッグで並べ替えられます。
 - **「この Mac」ビュー。** Windows の「PC」のように、標準フォルダーとすべてのドライブを空き容量とともに表示します。
 
 ### ファイル操作
@@ -81,7 +81,7 @@ Explorer for Mac なら、Windows での操作の感覚をそのままネイテ�
 
 ### ネイティブな Mac アプリ
 - ライト、ダーク、システム設定に合わせたテーマ。
-- システムの言語に合わせて日本語、英語、韓国語、中国語（簡体字）、スペイン語で表示。
+- システムの言語に合わせて日本語、英語、韓国語、中国語（簡体字）、スペイン語、ドイツ語、フランス語で表示。
 - Apple シリコンと Intel に対応したユニバーサルバイナリ。
 - Developer ID で署名済み、Apple による公証済み。
 - テレメトリなし、ネットワークアクセスなし、アカウント不要。
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>どの言語に対応していますか？</b></summary>
 
-アプリは日本語、英語、韓国語、中国語（簡体字）、スペイン語で表示でき、システムの言語に従います。それ以外の言語のシステムでは英語で表示されます。
+アプリは日本語、英語、韓国語、中国語（簡体字）、スペイン語、ドイツ語、フランス語で表示でき、システムの言語に従います。それ以外の言語のシステムでは英語で表示されます。
 翻訳ファイルは `Resources/*.lproj` にあり、新しい言語の追加を歓迎しています。
 </details>
 
@@ -250,7 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
-  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
+  ja, zh-Hans, es, de, fr.lproj/   Japanese, Simplified Chinese, Spanish, German and French strings
 scripts/          Build, packaging and translation checks
 ```
 

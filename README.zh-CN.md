@@ -60,7 +60,7 @@ Explorer for Mac 让你在原生 Mac 应用中保留 Windows 的使用习惯。
 - **输入任意路径。** 支持 `~`、Windows 风格的反斜杠以及 `%USERPROFILE%`。
 - **标签页。** 在新标签页中打开文件夹，拖动可调整顺序，按 <kbd>Ctrl</kbd> <kbd>Tab</kbd> 切换。
 - **导航窗格**，包含主目录、快速访问、显示磁盘用量的“此 Mac”以及废纸篓。
-- **快速访问。** 将文件夹拖入、通过右键菜单，或直接固定当前所在的文件夹。
+- **快速访问。** 将文件夹拖入、通过右键菜单，或直接固定当前所在的文件夹。拖动已固定的文件夹即可调整顺序。
 - **“此 Mac”视图。** 显示标准文件夹以及每个磁盘的可用空间，就像 Windows 上的“此电脑”。
 
 ### 文件
@@ -81,7 +81,7 @@ Explorer for Mac 让你在原生 Mac 应用中保留 Windows 的使用习惯。
 
 ### 地道的 Mac 应用
 - 浅色、深色或跟随系统主题。
-- 支持简体中文、英文、韩文、日文和西班牙文，跟随系统语言。
+- 支持简体中文、英文、韩文、日文、西班牙文、德文和法文，跟随系统语言。
 - 通用二进制，同时支持 Apple 芯片和 Intel。
 - 使用 Developer ID 签名，并经过 Apple 公证。
 - 无遥测、无网络访问、无需账户。
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>支持哪些语言？</b></summary>
 
-应用界面支持简体中文、英文、韩文、日文和西班牙文，并跟随系统语言；系统语言为其他语言时显示英文。
+应用界面支持简体中文、英文、韩文、日文、西班牙文、德文和法文，并跟随系统语言；系统语言为其他语言时显示英文。
 翻译文件位于 `Resources/*.lproj`，欢迎贡献新的语言。
 </details>
 
@@ -250,7 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
-  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
+  ja, zh-Hans, es, de, fr.lproj/   Japanese, Simplified Chinese, Spanish, German and French strings
 scripts/          Build, packaging and translation checks
 ```
 

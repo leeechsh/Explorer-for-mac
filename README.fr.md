@@ -60,7 +60,7 @@ Ce n'est ni un portage ni une surcouche web. Elle est écrite en Swift avec AppK
 - **Saisissez n'importe quel chemin.** Accepte `~`, les barres obliques inverses à la Windows et `%USERPROFILE%`.
 - **Onglets.** Ouvrez des dossiers dans de nouveaux onglets, faites-les glisser pour les réorganiser et passez de l'un à l'autre avec <kbd>Ctrl</kbd> <kbd>Tab</kbd>.
 - **Volet de navigation** avec Accueil, Accès rapide, Ce Mac avec l'occupation des disques, et la Corbeille.
-- **Accès rapide.** Épinglez un dossier en le faisant glisser, depuis le menu contextuel, ou épinglez le dossier dans lequel vous êtes.
+- **Accès rapide.** Épinglez un dossier en le faisant glisser, depuis le menu contextuel, ou épinglez le dossier dans lequel vous êtes. Faites glisser les dossiers épinglés pour les réorganiser.
 - **Vue Ce Mac.** Les dossiers standard et chaque disque avec son espace libre, comme Ce PC sous Windows.
 
 ### Fichiers
@@ -81,7 +81,7 @@ Ce n'est ni un portage ni une surcouche web. Elle est écrite en Swift avec AppK
 
 ### Une vraie app Mac
 - Thème clair, sombre ou celui du système.
-- Anglais, coréen, japonais, chinois simplifié et espagnol, selon la langue du système.
+- Français, anglais, coréen, japonais, chinois simplifié, espagnol et allemand, selon la langue du système.
 - Binaire universel pour Apple silicon et Intel.
 - Signée avec un Developer ID et notarisée par Apple.
 - Aucune télémétrie, aucun accès réseau, aucun compte.
@@ -99,11 +99,11 @@ Ce n'est ni un portage ni une surcouche web. Elle est écrite en Swift avec AppK
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/tabs.png" alt="De nombreux onglets ouverts avec des flèches de défilement"></td>
-    <td width="50%"><img src="docs/images/korean-dark.png" alt="Interface en coréen en mode sombre"></td>
+    <td width="50%"><img src="docs/images/french.png" alt="Vue Ce Mac en français"></td>
   </tr>
   <tr>
     <td align="center"><b>Des onglets</b> qui défilent quand vous en ouvrez beaucoup</td>
-    <td align="center">Interface en <b>coréen</b>, selon la langue du système</td>
+    <td align="center">Interface en <b>français</b>, selon la langue du système</td>
   </tr>
 </table>
 
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>Quelles langues sont prises en charge ?</b></summary>
 
-L'interface de l'app est disponible en anglais, coréen, japonais, chinois simplifié et espagnol, et suit la langue de votre système. Si votre système est réglé sur une autre langue, l'app s'affiche en anglais.
+L'interface de l'app est disponible en français, anglais, coréen, japonais, chinois simplifié, espagnol et allemand, et suit la langue de votre système. Si votre système est réglé sur une autre langue, l'app s'affiche en anglais.
 Les traductions se trouvent dans `Resources/*.lproj`, et les nouvelles langues sont les bienvenues.
 </details>
 
@@ -250,7 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
-  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
+  ja, zh-Hans, es, de, fr.lproj/   Japanese, Simplified Chinese, Spanish, German and French strings
 scripts/          Build, packaging and translation checks
 ```
 

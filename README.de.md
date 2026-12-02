@@ -60,7 +60,7 @@ Es ist keine Portierung und kein Web-Wrapper. Die App ist in Swift mit AppKit ge
 - **Beliebige Pfade eintippen.** Versteht `~`, Backslashes im Windows-Stil und `%USERPROFILE%`.
 - **Tabs.** Öffne Ordner in neuen Tabs, sortiere sie per Drag-and-drop um und wechsle mit <kbd>Ctrl</kbd> <kbd>Tab</kbd>.
 - **Navigationsbereich** mit Home, Schnellzugriff, Dieser Mac samt Laufwerksbelegung und Papierkorb.
-- **Schnellzugriff.** Hefte einen Ordner an, indem du ihn hineinziehst, über das Kontextmenü, oder hefte den Ordner an, in dem du gerade bist.
+- **Schnellzugriff.** Hefte einen Ordner an, indem du ihn hineinziehst, über das Kontextmenü, oder hefte den Ordner an, in dem du gerade bist. Ziehe angeheftete Ordner, um ihre Reihenfolge zu ändern.
 - **Ansicht „Dieser Mac“.** Standardordner und alle Laufwerke mit ihrem freien Speicher, wie „Dieser PC“ unter Windows.
 
 ### Dateien
@@ -81,7 +81,7 @@ Es ist keine Portierung und kein Web-Wrapper. Die App ist in Swift mit AppKit ge
 
 ### Eine echte Mac-App
 - Helles, dunkles oder System-Design.
-- Englisch, Koreanisch, Japanisch, vereinfachtes Chinesisch und Spanisch, passend zu deiner Systemsprache.
+- Deutsch, Englisch, Koreanisch, Japanisch, vereinfachtes Chinesisch, Spanisch und Französisch, passend zu deiner Systemsprache.
 - Universal Binary für Apple Silicon und Intel.
 - Mit einer Developer ID signiert und von Apple notarisiert.
 - Keine Telemetrie, kein Netzwerkzugriff, kein Konto.
@@ -99,11 +99,11 @@ Es ist keine Portierung und kein Web-Wrapper. Die App ist in Swift mit AppKit ge
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/tabs.png" alt="Viele geöffnete Tabs mit Scrollpfeilen"></td>
-    <td width="50%"><img src="docs/images/korean-dark.png" alt="Koreanische Oberfläche im Dunkelmodus"></td>
+    <td width="50%"><img src="docs/images/german.png" alt="Deutsche Oberfläche in der Detailansicht"></td>
   </tr>
   <tr>
     <td align="center"><b>Tabs</b>, die scrollen, wenn du viele öffnest</td>
-    <td align="center"><b>Koreanische</b> Oberfläche, passend zur Systemsprache</td>
+    <td align="center"><b>Deutsche</b> Oberfläche, passend zur Systemsprache</td>
   </tr>
 </table>
 
@@ -202,7 +202,7 @@ open -a Explorer ~/Projects
 <details>
 <summary><b>Welche Sprachen werden unterstützt?</b></summary>
 
-Die Oberfläche der App gibt es auf Englisch, Koreanisch, Japanisch, vereinfachtem Chinesisch und Spanisch. Sie folgt deiner Systemsprache; bei anderen Systemsprachen, etwa Deutsch, wird sie auf Englisch angezeigt.
+Die Oberfläche der App gibt es auf Deutsch, Englisch, Koreanisch, Japanisch, vereinfachtem Chinesisch, Spanisch und Französisch. Sie folgt deiner Systemsprache; bei anderen Systemsprachen wird sie auf Englisch angezeigt.
 Die Übersetzungen liegen in `Resources/*.lproj`, und neue Sprachen sind willkommen.
 </details>
 
@@ -250,7 +250,7 @@ Tests/
 Resources/
   en.lproj/       English strings
   ko.lproj/       Korean strings (Korean source text is the key)
-  ja.lproj/, zh-Hans.lproj/, es.lproj/   Japanese, Simplified Chinese and Spanish strings
+  ja, zh-Hans, es, de, fr.lproj/   Japanese, Simplified Chinese, Spanish, German and French strings
 scripts/          Build, packaging and translation checks
 ```
 

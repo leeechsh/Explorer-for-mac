@@ -47,6 +47,8 @@ User-facing strings use the Korean source text as the key.
 To add a new language, create `Resources/<code>.lproj` with translated copies of the English files,
 and add the code to `CFBundleLocalizations` in `Resources/Info.plist`.
 
+README translations are only added for languages the app itself supports, so readers get the language they were promised.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
