@@ -1,7 +1,7 @@
 /* 독일어 화면 문구. 키는 소스의 한국어 원문이다. */
 "__language__" = "de";
 
-"  외 %d개" = "  und %d weitere";
+"  외 %d개" = "  Weitere Elemente: %d";
 " (기본값)" = " (Standard)";
 "%1$@ (%2$@ 바이트)" = "%1$@ (%2$@ Bytes)";
 "%1$@ 중 %2$@ 사용 가능" = "%2$@ frei von %1$@";
@@ -43,7 +43,7 @@
 "끝난 뒤 종료" = "Nach Abschluss beenden";
 "나머지 건너뛰기" = "Rest überspringen";
 "남은 시간 계산 중…" = "Restzeit wird berechnet …";
-"남은 충돌 %d개 모두에 적용" = "Für die nächsten %d Konflikte übernehmen";
+"남은 충돌 %d개 모두에 적용" = "Auf alle %d verbleibenden Konflikte anwenden";
 "남은 항목: %1$d개 (%2$@)" = "Verbleibende Elemente: %1$d (%2$@)";
 "내 Mac" = "Dieser Mac";
 "내림차순" = "Absteigend";
@@ -55,7 +55,7 @@
 "대기 중" = "Wartet";
 "대상 폴더에 '%@'이(가) 이미 있습니다." = "Am Ziel ist bereits ein Element namens „%@“ vorhanden.";
 "대상의 같은 이름 항목이 옮기려는 원본을 포함하고 있습니다." = "Das gleichnamige Element am Ziel enthält die Quelle.";
-"더 보기 (%d개 더)" = "Mehr (%d weitere)";
+"더 보기 (%d개 더)" = "Weitere Ordner (%d)";
 "덮어쓰기" = "Ersetzen";
 "둘 다 유지" = "Beide behalten";
 "뒤로" = "Zurück";
@@ -82,11 +82,11 @@
 "붙여넣기 (⌘V)" = "Einfügen (⌘V)";
 "빠른 액세스" = "Schnellzugriff";
 "빠른 액세스에 고정" = "An Schnellzugriff anheften";
-"빠른 액세스에 고정/해제" = "An Schnellzugriff anheften/lösen";
+"빠른 액세스에 고정/해제" = "Schnellzugriff: anheften/lösen";
 "빠른 액세스에서 고정 해제" = "Von Schnellzugriff lösen";
 "삭제" = "Löschen";
-"삭제 (Delete)" = "Löschen (Delete)";
-"상위 폴더" = "Nach oben";
+"삭제 (Delete)" = "Löschen (⌦)";
+"상위 폴더" = "Übergeordneter Ordner";
 "상위 폴더 (⌥↑)" = "Nach oben (⌥↑)";
 "새 창" = "Neues Fenster";
 "새 탭" = "Neuer Tab";
@@ -105,10 +105,10 @@
 "숨긴 항목" = "Ausgeblendete Elemente";
 "숨김" = "Versteckt";
 "시스템" = "System";
-"시작하지 않고 건너뜁니다." = "Übersprungen, ohne zu starten.";
+"시작하지 않고 건너뜁니다." = "Wird übersprungen und nicht gestartet.";
 "실행 취소" = "Widerrufen";
 "아무것도 바뀌지 않았습니다.\n\n대상: %@" = "Es wurde nichts geändert.\n\nZiel: %@";
-"압축 풀기" = "Alle extrahieren …";
+"압축 풀기" = "Alle extrahieren";
 "앞 작업이 끝나면 시작합니다." = "Startet, sobald der vorherige Vorgang abgeschlossen ist.";
 "앞으로" = "Vorwärts";
 "앞으로 (⌘])" = "Vorwärts (⌘])";
@@ -116,10 +116,10 @@
 "약 %d분 남음" = "Noch ca. %d Minuten";
 "약 %d초 남음" = "Noch ca. %d Sekunden";
 "약 1분 남음" = "Noch ca. 1 Minute";
-"여기로 이동" = "Hierher verschieben";
+"여기로 이동" = "Hierher bewegen";
 "여러 위치" = "Verschiedene Orte";
 "여러 종류" = "Verschiedene Typen";
-"여러 폴더" = "mehrere Ordner";
+"여러 폴더" = "mehreren Ordnern";
 "연결 프로그램" = "Öffnen mit";
 "열기" = "Öffnen";
 "영구적으로 삭제…" = "Endgültig löschen …";
@@ -129,7 +129,7 @@
 "윈도우" = "Fenster";
 "유형" = "Typ";
 "이 %d개 항목을 영구적으로 삭제하시겠습니까?" = "Möchtest du diese %d Elemente wirklich endgültig löschen?";
-"이 작업은 실행 취소할 수 없습니다." = "Diese Aktion kann nicht widerrufen werden.";
+"이 작업은 실행 취소할 수 없습니다." = "Dieser Vorgang kann nicht rückgängig gemacht werden.";
 "이 파일을 열 앱을 선택하세요." = "Wähle eine App zum Öffnen dieser Datei.";
 "이 폴더는 비어 있습니다." = "Dieser Ordner ist leer.";
 "이동" = "Gehe zu";
@@ -145,7 +145,7 @@
 "읽기 전용" = "Schreibgeschützt";
 "자세히" = "Details";
 "자세히 (⌘1)" = "Details (⌘1)";
-"자세히 보기" = "Mehr anzeigen";
+"자세히 보기" = "Weitere Optionen";
 "작업을 완료할 수 없습니다." = "Der Vorgang konnte nicht abgeschlossen werden.";
 "잘라내기" = "Ausschneiden";
 "잘라내기 (⌘X)" = "Ausschneiden (⌘X)";
@@ -159,7 +159,7 @@
 "주소 표시줄" = "Adressleiste";
 "주소 표시줄로 이동" = "Zur Adressleiste wechseln";
 "준비 중" = "Wird vorbereitet";
-"지금 종료하면 작업이 중간에 끊깁니다. 작업이 끝난 뒤 종료할까요?" = "Wenn du jetzt beendest, werden sie unterbrochen. Nach Abschluss beenden?";
+"지금 종료하면 작업이 중간에 끊깁니다. 작업이 끝난 뒤 종료할까요?" = "Wenn du Explorer jetzt beendest, werden die laufenden Dateivorgänge unterbrochen. Möchtest du Explorer erst nach deren Abschluss beenden?";
 "지금까지 한 작업을 되돌리고 있습니다." = "Bisherige Schritte werden rückgängig gemacht.";
 "철자를 확인하고 다시 시도하세요." = "Überprüfe die Schreibweise und versuche es erneut.";
 "최소화" = "Im Dock ablegen";
@@ -184,7 +184,7 @@
 "텍스트 문서" = "Textdokument";
 "특성:" = "Attribute:";
 "파일" = "Ablage";
-"파일 %1$@개, 폴더 %2$@개" = "%1$@ Dateien, %2$@ Ordner";
+"파일 %1$@개, 폴더 %2$@개" = "Dateien: %1$@, Ordner: %2$@";
 "파일 목록" = "Dateiliste";
 "파일 작업" = "Dateivorgänge";
 "파일 작업 %d개" = "%d Dateivorgänge";
@@ -199,7 +199,7 @@
 "하위 폴더" = "Unterordner";
 "하위 폴더 없음" = "Keine Unterordner";
 "항목 수를 세는 중…" = "Elemente werden gezählt …";
-"홈" = "Start";
+"홈" = "Benutzerordner";
 "확대/축소" = "Zoomen";
 "확인" = "OK";
 "휴지통" = "Papierkorb";

@@ -12,14 +12,14 @@
 "잘못된 이름입니다: %@" = "El nombre no es válido: %@";
 "같은 이름의 항목이 이미 있습니다: %@" = "Ya existe un elemento con el mismo nombre: %@";
 "대상 폴더가 원본 폴더 안에 있습니다: %@" = "La carpeta de destino está dentro de la carpeta de origen: %@";
-"대상 항목이 원본을 포함하고 있습니다: %@" = "El elemento de destino contiene el origen: %@";
+"대상 항목이 원본을 포함하고 있습니다: %@" = "El elemento de destino contiene el elemento de origen: %@";
 "항목을 찾을 수 없습니다: %@" = "No se encuentra el elemento: %@";
 "파일 작업이 취소되었습니다." = "Se canceló la operación de archivo.";
 "영구 삭제 실패: %@\n%@\n삭제 완료:\n%@" = "Error al eliminar permanentemente: %@\n%@\nEliminados:\n%@";
 "압축할 항목이 없습니다." = "No hay elementos para comprimir.";
 "폴더가 아닙니다: %@" = "No es una carpeta: %@";
 "압축 작업에 실패했습니다 (%d)." = "Error en la operación de compresión (%d).";
-"%@\n복구 실패: %@" = "%@\nError al restaurar: %@";
+"%@\n복구 실패: %@" = "%@\nError al deshacer los cambios: %@";
 "휴지통 위치를 확인할 수 없습니다: %@" = "No se puede determinar la ubicación de la Papelera: %@";
 "%@\n숨김 백업 실패: %@" = "%@\nError en la copia de seguridad oculta: %@";
 "안전한 백업 폴더가 없습니다: %@" = "No hay ninguna carpeta de copia de seguridad segura disponible: %@";

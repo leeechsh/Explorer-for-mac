@@ -20,7 +20,7 @@
 "폴더가 아닙니다: %@" = "Not a folder: %@";
 "압축 작업에 실패했습니다 (%d)." = "The archive operation failed (%d).";
 "%@\n복구 실패: %@" = "%@\nRestore failed: %@";
-"휴지통 위치를 확인할 수 없습니다: %@" = "Cannot determine the Recycle Bin location: %@";
+"휴지통 위치를 확인할 수 없습니다: %@" = "Cannot determine the Trash location: %@";
 "%@\n숨김 백업 실패: %@" = "%@\nHidden backup failed: %@";
 "안전한 백업 폴더가 없습니다: %@" = "No safe backup folder is available: %@";
 "같은 볼륨에 백업 폴더가 없습니다: %@" = "No backup folder is available on the same volume: %@";
