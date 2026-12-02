@@ -24,7 +24,7 @@ Todo ello en una ventana de Mac limpia y nativa.
 
 <br>
 
-<img src="docs/images/details-light.png" width="820" alt="Explorer for Mac mostrando una carpeta en la vista Detalles">
+<img src="docs/images/demo-en.gif" width="820" alt="Demostración: Enter abre, F2 cambia el nombre, cortar y pegar, escribir una ruta, Este Mac, pestañas">
 
 </div>
 

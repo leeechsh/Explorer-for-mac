@@ -24,7 +24,7 @@ All of it in a clean, native Mac window.
 
 <br>
 
-<img src="docs/images/details-light.png" width="820" alt="Explorer for Mac showing a folder in Details view">
+<img src="docs/images/demo-en.gif" width="820" alt="Demo: Enter opens, F2 renames, cut and paste, typing a path, This Mac, tabs">
 
 </div>
 

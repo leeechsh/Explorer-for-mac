@@ -24,7 +24,7 @@
 
 <br>
 
-<img src="docs/images/details-light.png" width="820" alt="Explorer for Mac 以详细信息视图显示一个文件夹">
+<img src="docs/images/demo-en.gif" width="820" alt="演示：按 Enter 打开、F2 重命名、剪切与粘贴、输入路径、这台 Mac、标签页">
 
 </div>
 

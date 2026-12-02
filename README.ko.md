@@ -24,7 +24,7 @@ Enter 로 열고, F2 로 이름을 바꾸고, 잘라내기와 붙여넣기가 �
 
 <br>
 
-<img src="docs/images/korean-dark.png" width="820" alt="한국어 화면, 다크 모드의 자세히 보기">
+<img src="docs/images/demo-ko.gif" width="820" alt="데모: Enter 로 열기, F2 이름 바꾸기, 잘라내기와 붙여넣기, 경로 입력, 내 Mac, 탭">
 
 </div>
 

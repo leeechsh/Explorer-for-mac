@@ -24,7 +24,7 @@ Und das alles in einem aufgeräumten, nativen Mac-Fenster.
 
 <br>
 
-<img src="docs/images/details-light.png" width="820" alt="Explorer for Mac zeigt einen Ordner in der Detailansicht">
+<img src="docs/images/demo-en.gif" width="820" alt="Demo: Enter öffnet, F2 benennt um, Ausschneiden und Einfügen, Pfad eingeben, Dieser Mac, Tabs">
 
 </div>
 

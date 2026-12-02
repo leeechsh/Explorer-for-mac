@@ -24,7 +24,7 @@ Enter で開く。F2 で名前の変更。切り取りと貼り付けもその�
 
 <br>
 
-<img src="docs/images/details-light.png" width="820" alt="フォルダーを詳細表示で開いている Explorer for Mac">
+<img src="docs/images/demo-en.gif" width="820" alt="デモ：Enter で開く、F2 で名前の変更、切り取りと貼り付け、パスの入力、この Mac、タブ">
 
 </div>
 

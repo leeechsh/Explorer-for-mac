@@ -12,10 +12,73 @@ enum DebugSnapshot {
     static func runIfRequested() {
         guard let dir = ProcessInfo.processInfo.environment["EXPLORER_SNAPSHOT_DIR"] else { return }
         let folder = URL(fileURLWithPath: dir, isDirectory: true)
+        let demo = ProcessInfo.processInfo.environment["EXPLORER_DEMO"] != nil
         Task { @MainActor in
-            await run(into: folder)
+            if demo { await runDemo(into: folder) } else { await run(into: folder) }
             NSApp.terminate(nil)
         }
+    }
+
+    /// 소개용 데모 장면. 번호 붙은 PNG 를 남기고, 장면 설명은 파일 이름 뒤에 붙인다.
+    /// EXPLORER_DEMO=1 과 EXPLORER_SNAPSHOT_DIR 를 함께 준다. 시작 폴더에는 하위 폴더와 파일이 있어야 한다.
+    private static func runDemo(into folder: URL) async {
+        await pause(1.2)
+        guard let window = NSApp.windows.first(where: { $0.browserTabs != nil }),
+              let tabs = window.browserTabs, let browser = tabs.selectedBrowser else { return }
+        let start = browser.currentURL
+        NSApp.appearance = NSAppearance(named: .aqua)
+        var step = 0
+        func shot(_ name: String) {
+            step += 1
+            capture(window, folder.appendingPathComponent(String(format: "%02d-%@.png", step, name)))
+        }
+        func select(_ names: [String]) {
+            let indexes = IndexSet(browser.fileList.items.enumerated()
+                .filter { names.contains($0.element.name) }.map(\.offset))
+            browser.fileList.select(indexes: indexes)
+        }
+
+        browser.setViewMode(.details)
+        select(["Client Work"])
+        await pause()
+        shot("folders-first")
+
+        browser.openSelection(nil)
+        await pause()
+        select([])
+        shot("enter-opens")
+
+        browser.goBack(nil)
+        await pause()
+        select(["Roadmap 2027.md"])
+        await pause(0.4)
+        browser.renameSelection(nil)
+        await pause()
+        shot("f2-renames")
+        browser.fileList.cancelRename()
+        await pause(0.4)
+
+        select(["Invoice 2.pdf", "Invoice 9.pdf", "Invoice 10.pdf"])
+        browser.cut(nil)
+        await pause()
+        shot("cut-paste")
+
+        browser.addressBar.beginEditing(text: "~/Documents/Projects/Client Work")
+        await pause()
+        shot("type-a-path")
+        browser.navigate(to: start)
+        await pause(0.4)
+
+        browser.navigate(to: Location.thisMac)
+        await pause()
+        shot("this-mac")
+
+        AppDelegate.shared.openTab(in: window, at: start)
+        await pause()
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        tabs.selectedBrowser?.setViewMode(.largeIcons)
+        await pause()
+        shot("tabs-dark")
     }
 
     private static func pause(_ seconds: Double = 0.8) async {

@@ -24,7 +24,7 @@ Le tout dans une fenêtre Mac native et épurée.
 
 <br>
 
-<img src="docs/images/details-light.png" width="820" alt="Explorer for Mac affichant un dossier en vue Détails">
+<img src="docs/images/demo-en.gif" width="820" alt="Démo : Entrée ouvre, F2 renomme, couper-coller, saisie d’un chemin, Ce Mac, onglets">
 
 </div>
 
