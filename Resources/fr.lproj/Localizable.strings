@@ -219,3 +219,9 @@
 "내려받기" = "Télécharger";
 "나중에" = "Plus tard";
 "이 버전 건너뛰기" = "Ignorer cette version";
+
+/* 도움말 메뉴 */
+"도움말" = "Aide";
+"탐색기 도움말" = "Aide d'Explorateur";
+"문제 보고…" = "Signaler un problème…";
+"GitHub 에서 별 주기" = "Ajouter une étoile sur GitHub";

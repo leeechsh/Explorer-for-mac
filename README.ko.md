@@ -275,6 +275,9 @@ Core 모듈은 Foundation 만 쓰고 단위 테스트로 검증합니다.
 
 버그 제보, 아이디어, 풀 리퀘스트를 환영합니다.
 먼저 [CONTRIBUTING.md](CONTRIBUTING.md) 를 읽어 주세요.
+질문이나 아이디어는 [Discussions](https://github.com/vp-k/explorer-for-mac/discussions) 에 남겨 주세요.
+
+탐색기가 손에 맞았다면 GitHub 에서 ⭐ 를 눌러 주세요. Windows 에서 넘어오는 다른 분들이 찾기 쉬워집니다.
 
 ## 라이선스
 

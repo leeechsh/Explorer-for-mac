@@ -273,6 +273,9 @@ scripts/          Build, packaging and translation checks
 
 欢迎提交 Bug 报告、想法和拉取请求。
 请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+问题和想法欢迎发到 [Discussions](https://github.com/vp-k/explorer-for-mac/discussions)。
+
+如果它对你有帮助，请在 GitHub 上点一个 ⭐，让更多从 Windows 换过来的人找到它。
 
 ## 许可证
 

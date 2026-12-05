@@ -274,6 +274,9 @@ The app has no third-party dependencies.
 
 Bug reports, ideas and pull requests are welcome.
 Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Questions and ideas are welcome in [Discussions](https://github.com/vp-k/explorer-for-mac/discussions).
+
+If Explorer saves you some keystrokes, a ⭐ on GitHub helps other people coming from Windows find it.
 
 ## License
 

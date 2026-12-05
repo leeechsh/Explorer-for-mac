@@ -16,6 +16,9 @@ enum MainMenu {
         let window = windowMenu()
         main.addItem(submenu(window))
         NSApp.windowsMenu = window
+        let help = helpMenu()
+        main.addItem(submenu(help))
+        NSApp.helpMenu = help
         return main
     }
 
@@ -176,6 +179,40 @@ enum MainMenu {
         menu.addItem(.separator())
         add(menu, L("모두 앞으로 가져오기"), #selector(NSApplication.arrangeInFront(_:)))
         return menu
+    }
+
+    private static func helpMenu() -> NSMenu {
+        let menu = NSMenu(title: L("도움말"))
+        let links = ProjectLinks.shared
+        add(menu, L("탐색기 도움말"), #selector(ProjectLinks.openHelp(_:)), target: links)
+        add(menu, L("문제 보고…"), #selector(ProjectLinks.reportIssue(_:)), target: links)
+        menu.addItem(.separator())
+        add(menu, L("GitHub 에서 별 주기"), #selector(ProjectLinks.openRepository(_:)), target: links)
+        return menu
+    }
+}
+
+/// 도움말 메뉴가 여는 GitHub 페이지. 도움말은 앱 언어에 맞는 README 를 연다.
+@MainActor
+final class ProjectLinks: NSObject {
+    static let shared = ProjectLinks()
+    private static let repository = "https://github.com/vp-k/explorer-for-mac"
+
+    private static var readme: String {
+        switch AppLanguage.code {
+        case "en": return "README.md"
+        case "zh-Hans": return "README.zh-CN.md"
+        case let code: return "README.\(code).md"
+        }
+    }
+
+    @objc func openHelp(_ sender: Any?) { open("\(Self.repository)/blob/main/\(Self.readme)") }
+    @objc func reportIssue(_ sender: Any?) { open("\(Self.repository)/issues/new/choose") }
+    @objc func openRepository(_ sender: Any?) { open(Self.repository) }
+
+    private func open(_ string: String) {
+        guard let url = URL(string: string) else { return }
+        NSWorkspace.shared.open(url)
     }
 }
 

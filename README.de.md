@@ -273,6 +273,9 @@ Die App hat keine Abhängigkeiten von Drittanbietern.
 
 Fehlerberichte, Ideen und Pull Requests sind willkommen.
 Bitte lies vorher [CONTRIBUTING.md](CONTRIBUTING.md).
+Fragen und Ideen sind in den [Discussions](https://github.com/vp-k/explorer-for-mac/discussions) willkommen.
+
+Wenn dir Explorer Tastendrücke spart, hilft ein ⭐ auf GitHub anderen, die von Windows kommen, die App zu finden.
 
 ## Lizenz
 
