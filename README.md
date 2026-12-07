@@ -87,7 +87,7 @@ It is written in Swift with AppKit, starts instantly, and follows your system th
 - English, Korean, Japanese, Simplified Chinese, Spanish, German and French, following your system language.
 - Separate native builds for Apple silicon and Intel.
 - Light on memory: tabs you are not looking at release their memory and come back as you left them.
-- Tells you when a new version is out. No telemetry, no account.
+- Updates itself: when a new release is out, Explorer downloads the build for your Mac, checks its checksum and relaunches. No telemetry, no account.
 
 ## Screenshots
 
@@ -116,12 +116,16 @@ It is written in Swift with AppKit, starts instantly, and follows your system th
 
    | Your Mac | Download |
    |---|---|
-   | Apple silicon (M1 or later) | `Explorer-x.y.z-arm64.zip` |
-   | Intel | `Explorer-x.y.z-x86_64.zip` |
+   | Apple silicon (M1 or later) | `Explorer-x.y.z-arm64.dmg` |
+   | Intel | `Explorer-x.y.z-x86_64.dmg` |
+
+   A `.zip` of the same app is next to each DMG if you prefer it.
 
    Not sure? Choose **Apple menu ▸ About This Mac**. "Chip: Apple M…" means Apple silicon, "Processor: Intel…" means Intel.
-2. Unzip it and drag **Explorer.app** into your **Applications** folder.
-3. Open it.
+2. Open the DMG and drag **Explorer.app** onto the **Applications** shortcut.
+3. Open Explorer from Applications.
+
+Later versions install themselves: Explorer offers **Install and Relaunch** when a new release is out.
 
 ### First launch
 
@@ -229,11 +233,20 @@ If you build from source, `scripts/build-app.sh` still makes one universal app f
 </details>
 
 <details>
+<summary><b>How does updating work?</b></summary>
+
+Explorer checks the latest GitHub release once a day, or when you choose **Explorer ▸ Check for Updates…**.
+If you click **Install and Relaunch**, it downloads the zip for your Mac's chip, checks it against the release's `SHA256SUMS.txt`, checks the app's bundle ID, version and code signature, replaces itself and opens the new version.
+If anything fails, the current app stays as it was.
+When Explorer can't replace itself, for example because it runs from a read-only location, it opens the release page instead.
+</details>
+
+<details>
 <summary><b>Does it collect any data?</b></summary>
 
 No. The app has no analytics.
-Its only network request is a daily check of the latest release on GitHub, which sends nothing but the app version.
-Turn it off with **Explorer ▸ Check for Updates Automatically**.
+Its only network requests go to GitHub: a daily check of the latest release, which sends nothing but the app version, and the download when you choose to install an update.
+Turn the daily check off with **Explorer ▸ Check for Updates Automatically**.
 </details>
 
 ## Build from source
@@ -256,6 +269,7 @@ open build/Explorer.app
 | `python3 scripts/check-strings.py` | Finds missing or mismatched translations |
 | `scripts/make-signing-cert.sh` | Creates a local signing certificate so privacy permissions survive rebuilds |
 | `scripts/make-icon.sh` | Redraws the app icon from `scripts/make-icon.swift` |
+| `scripts/make-dmg.sh` | Packs an app into a drag-to-install DMG |
 
 ### Releases
 
@@ -269,8 +283,9 @@ Releases are built by [GitHub Actions](.github/workflows/release.yml).
    git push origin v1.4.0
    ```
 
-The workflow runs the tests, builds `Explorer-<version>-arm64.zip` and `Explorer-<version>-x86_64.zip`, and publishes them with checksums as a GitHub release.
-Running the workflow by hand from the Actions tab builds both files without publishing anything.
+The workflow runs the tests, builds a DMG and a zip for each of `arm64` and `x86_64`, and publishes them with `SHA256SUMS.txt` as a GitHub release.
+The in-app updater uses the zips and the checksum file, so keep those names.
+Running the workflow by hand from the Actions tab builds the files without publishing anything.
 
 ### Project structure
 

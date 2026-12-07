@@ -1,6 +1,7 @@
-# Builds Explorer for Apple silicon (arm64) and Intel (x86_64).
-# Pushing a tag like v1.4.0 runs the tests, builds both zips and publishes them as a GitHub release.
-# Running it by hand from the Actions tab builds both zips as workflow artifacts and publishes nothing.
+# Builds Explorer for Apple silicon (arm64) and Intel (x86_64), each as a DMG and a zip.
+# Pushing a tag like v1.4.0 runs the tests, builds the files and publishes them as a GitHub release.
+# Running it by hand from the Actions tab builds the files as workflow artifacts and publishes nothing.
+# The app's updater downloads Explorer-<version>-<arch>.zip and checks it against SHA256SUMS.txt.
 name: Release
 
 on:
@@ -76,14 +77,15 @@ jobs:
           plutil -lint "$app/Contents/Info.plist"
 
       - name: Package
-        id: package
         run: |
-          zip="Explorer-${{ steps.version.outputs.version }}-${{ matrix.arch }}.zip"
+          version="${{ steps.version.outputs.version }}"
+          name="Explorer-$version-${{ matrix.arch }}"
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build/Explorer.app "dist/$zip"
-          (cd dist && shasum -a 256 "$zip" > "$zip.sha256")
-          cat "dist/$zip.sha256"
-          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          ditto -c -k --sequesterRsrc --keepParent build/Explorer.app "dist/$name.zip"
+          scripts/make-dmg.sh build/Explorer.app "dist/$name.dmg" "Explorer $version"
+          hdiutil verify "dist/$name.dmg"
+          (cd dist && shasum -a 256 "$name.dmg" "$name.zip" > "$name.sha256")
+          cat "dist/$name.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -115,16 +117,17 @@ jobs:
           cat > notes.md <<'EOF'
           ## Download
 
-          | Your Mac | File |
-          |---|---|
-          | Apple silicon (M1 or later) | `Explorer-*-arm64.zip` |
-          | Intel | `Explorer-*-x86_64.zip` |
+          | Your Mac | Disk image | Zip |
+          |---|---|---|
+          | Apple silicon (M1 or later) | `Explorer-*-arm64.dmg` | `Explorer-*-arm64.zip` |
+          | Intel | `Explorer-*-x86_64.dmg` | `Explorer-*-x86_64.zip` |
 
-          Unzip and drag **Explorer.app** into **Applications**.
+          Open the DMG and drag **Explorer.app** onto **Applications**, or unzip the zip and move the app there.
+          Explorer 1.5 and later update themselves from this page when a new release is out.
           This build is not notarized: the first time, click **Open Anyway** in **System Settings ▸ Privacy & Security**,
           or run `xattr -dr com.apple.quarantine /Applications/Explorer.app`.
           Checksums are in `SHA256SUMS.txt`.
           EOF
-          gh release create "$TAG" Explorer-*.zip SHA256SUMS.txt \
+          gh release create "$TAG" Explorer-*.dmg Explorer-*.zip SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Explorer ${TAG#v}" --notes-file notes.md --generate-notes

@@ -38,9 +38,47 @@ final class UpdateCheckTests: XCTestCase {
         }
     }
 
-    func testHomebrewOnlyForAppInApplications() {
-        XCTAssertFalse(UpdateCheck.isHomebrewInstall(bundlePath: "/Users/me/Downloads/Explorer.app"))
-        XCTAssertFalse(UpdateCheck.isHomebrewInstall(bundlePath: "/Applications/Other.app"))
+    func testParsesAssetsAndPicksTheFilesForThisArchitecture() throws {
+        let base = "https://github.com/leeechsh/Explorer-for-mac/releases/download/v1.5.0/"
+        let json = #"""
+        {"tag_name":"v1.5.0","html_url":"https://github.com/leeechsh/Explorer-for-mac/releases/tag/v1.5.0",
+         "assets":[{"name":"Explorer-1.5.0-arm64.zip","browser_download_url":"\#(base)Explorer-1.5.0-arm64.zip"},
+                   {"name":"Explorer-1.5.0-x86_64.zip","browser_download_url":"\#(base)Explorer-1.5.0-x86_64.zip"},
+                   {"name":"SHA256SUMS.txt","browser_download_url":"\#(base)SHA256SUMS.txt"},
+                   {"name":"evil.zip","browser_download_url":"https://evil.example/evil.zip"},
+                   {"name":"plain.zip","browser_download_url":"http://github.com/plain.zip"}]}
+        """#
+        let release = try XCTUnwrap(UpdateCheck.parse(Data(json.utf8)))
+        XCTAssertEqual(Set(release.assets.keys), ["Explorer-1.5.0-arm64.zip", "Explorer-1.5.0-x86_64.zip", "SHA256SUMS.txt"])
+        let intel = try XCTUnwrap(release.updateFiles(arch: "x86_64"))
+        XCTAssertEqual(intel.archive.lastPathComponent, "Explorer-1.5.0-x86_64.zip")
+        XCTAssertEqual(intel.checksums.lastPathComponent, "SHA256SUMS.txt")
+        XCTAssertNotNil(release.updateFiles())
+        XCTAssertNil(release.updateFiles(arch: "ppc"))
+        // 체크섬 파일이 없는 릴리스(예전 릴리스)는 스스로 업데이트하지 않는다.
+        let old = UpdateCheck.Release(version: "1.5.0", pageURL: release.pageURL,
+                                      assets: ["Explorer-1.5.0-arm64.zip": intel.archive])
+        XCTAssertNil(old.updateFiles(arch: "arm64"))
+    }
+
+    func testFindsChecksumForAFile() {
+        let a = String(repeating: "a", count: 64), b = String(repeating: "B", count: 64)
+        let sums = "\(a)  Explorer-1.5.0-arm64.zip\n\(b) *Explorer-1.5.0-x86_64.zip\nnot a line\n1234  short.zip\n"
+        XCTAssertEqual(UpdateCheck.checksum(for: "Explorer-1.5.0-arm64.zip", in: sums), a)
+        XCTAssertEqual(UpdateCheck.checksum(for: "Explorer-1.5.0-x86_64.zip", in: sums), b.lowercased())
+        XCTAssertNil(UpdateCheck.checksum(for: "short.zip", in: sums))
+        XCTAssertNil(UpdateCheck.checksum(for: "missing.zip", in: sums))
+    }
+
+    func testOnlyReplacesAWritableAppThatIsNotTranslocated() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let app = dir.appendingPathComponent("Explorer.app")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        XCTAssertTrue(UpdateCheck.canReplaceApp(at: app.path))
+        XCTAssertFalse(UpdateCheck.canReplaceApp(at: dir.path))
+        XCTAssertFalse(UpdateCheck.canReplaceApp(at: "/private/var/folders/x/AppTranslocation/ABC/d/Explorer.app"))
+        XCTAssertFalse(UpdateCheck.canReplaceApp(at: "/System/Applications/Explorer.app"))
     }
 
     func testDueOncePerDay() {

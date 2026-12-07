@@ -87,7 +87,7 @@ Explorer for Mac 让你在原生 Mac 应用里保留 Windows 的使用习惯。
 - 支持英语、韩语、日语、简体中文、西班牙语、德语和法语，跟随系统语言。
 - 为 Apple 芯片和 Intel 分别提供原生版本。
 - 节省内存：暂时不看的标签页会释放内存，切回时恢复原样。
-- 有新版本时会提醒你。没有遥测，无需账号。
+- 自动更新：有新版本时，Explorer 会下载适合你的 Mac 的版本，核对校验值后重新启动。没有遥测，无需账号。
 
 ## 截图
 
@@ -116,12 +116,16 @@ Explorer for Mac 让你在原生 Mac 应用里保留 Windows 的使用习惯。
 
    | 你的 Mac | 下载 |
    |---|---|
-   | Apple 芯片（M1 或更新） | `Explorer-x.y.z-arm64.zip` |
-   | Intel | `Explorer-x.y.z-x86_64.zip` |
+   | Apple 芯片（M1 或更新） | `Explorer-x.y.z-arm64.dmg` |
+   | Intel | `Explorer-x.y.z-x86_64.dmg` |
+
+   每个 DMG 旁边也有同一应用的 `.zip`，按需选择。
 
    不确定？选择 **苹果菜单 ▸ 关于本机**。显示“芯片：Apple M…”即为 Apple 芯片，显示“处理器：Intel…”即为 Intel。
-2. 解压后把 **Explorer.app** 拖到**应用程序**文件夹。
-3. 打开它。
+2. 打开 DMG，把 **Explorer.app** 拖到**应用程序**快捷方式上。
+3. 从应用程序文件夹打开 Explorer。
+
+之后的版本会自动安装：有新版本时，Explorer 会提供**更新并重新启动**。
 
 ### 首次打开
 
@@ -229,11 +233,20 @@ open -a Explorer ~/Projects
 </details>
 
 <details>
+<summary><b>自动更新是怎样工作的？</b></summary>
+
+Explorer 每天检查一次 GitHub 上的最新版本，也可以选择 **Explorer ▸ 检查更新…** 手动检查。
+点击**更新并重新启动**后，它会下载适合你的 Mac 芯片的 zip，用该版本的 `SHA256SUMS.txt` 核对校验值，再检查应用的 Bundle ID、版本号和代码签名，然后替换自身并打开新版本。
+任何一步失败，当前应用都保持原样。
+如果 Explorer 无法替换自身（例如运行在只读位置），则会打开发布页面。
+</details>
+
+<details>
 <summary><b>会收集数据吗？</b></summary>
 
 不会。应用没有任何统计分析。
-唯一的网络请求是每天在 GitHub 上检查一次最新版本，只发送应用版本号。
-可在 **Explorer ▸ 自动检查更新** 中关闭。
+所有网络请求都只发往 GitHub：每天检查一次最新版本（只发送应用版本号），以及你选择安装更新时的下载。
+可在 **Explorer ▸ 自动检查更新** 中关闭每日检查。
 </details>
 
 ## 从源码构建
@@ -256,6 +269,7 @@ open build/Explorer.app
 | `python3 scripts/check-strings.py` | 查找缺失或不一致的翻译 |
 | `scripts/make-signing-cert.sh` | 创建本地签名证书，重新构建后隐私权限依然有效 |
 | `scripts/make-icon.sh` | 用 `scripts/make-icon.swift` 重新绘制应用图标 |
+| `scripts/make-dmg.sh` | 把应用打包成拖放安装的 DMG |
 
 ### 发布版本
 
@@ -269,8 +283,9 @@ open build/Explorer.app
    git push origin v1.4.0
    ```
 
-工作流会运行测试，构建 `Explorer-<版本>-arm64.zip` 和 `Explorer-<版本>-x86_64.zip`，并连同校验值一起发布为 GitHub Release。
-在 Actions 页面手动运行该工作流，只会构建这两个文件，不会发布。
+工作流会运行测试，为 `arm64` 和 `x86_64` 各构建一个 DMG 和一个 zip，并连同 `SHA256SUMS.txt` 一起发布为 GitHub Release。
+应用内更新使用 zip 和校验值文件，请不要更改它们的文件名。
+在 Actions 页面手动运行该工作流，只会构建这些文件，不会发布。
 
 ### 项目结构
 

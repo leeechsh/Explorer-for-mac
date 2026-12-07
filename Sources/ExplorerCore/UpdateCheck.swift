@@ -9,10 +9,57 @@ public enum UpdateCheck {
     public struct Release: Equatable, Sendable {
         public let version: String
         public let pageURL: URL
-        public init(version: String, pageURL: URL) {
+        /// 릴리스에 올린 파일 이름과 내려받기 주소.
+        public let assets: [String: URL]
+        public init(version: String, pageURL: URL, assets: [String: URL] = [:]) {
             self.version = version
             self.pageURL = pageURL
+            self.assets = assets
         }
+
+        /// 이 Mac 에 맞는 zip 과 체크섬 파일. 둘 다 있어야 앱이 스스로 업데이트한다.
+        public func updateFiles(arch: String = UpdateCheck.currentArch) -> (archive: URL, checksums: URL)? {
+            guard let archive = assets[UpdateCheck.archiveName(version: version, arch: arch)],
+                  let sums = assets[UpdateCheck.checksumsName] else { return nil }
+            return (archive, sums)
+        }
+    }
+
+    /// 릴리스 워크플로가 만드는 파일 이름 (.github/workflows/release.yml).
+    public static func archiveName(version: String, arch: String) -> String { "Explorer-\(version)-\(arch).zip" }
+    public static let checksumsName = "SHA256SUMS.txt"
+
+    /// 지금 실행 중인 바이너리의 아키텍처. Rosetta 로 도는 Intel 빌드는 Intel 빌드를 받는다.
+    public static var currentArch: String {
+        #if arch(arm64)
+        return "arm64"
+        #else
+        return "x86_64"
+        #endif
+    }
+
+    /// `shasum -a 256` 출력("해시  파일 이름")에서 파일의 SHA-256 을 찾는다. 소문자 16진수로 돌려준다.
+    public static func checksum(for fileName: String, in sums: String) -> String? {
+        for line in sums.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: " ", maxSplits: 1)
+            guard parts.count == 2 else { continue }
+            // shasum 은 바이너리 모드일 때 이름 앞에 "*" 를 붙인다.
+            var name = parts[1].trimmingCharacters(in: .whitespaces)
+            if name.hasPrefix("*") { name.removeFirst() }
+            let hash = parts[0].lowercased()
+            guard name == fileName, hash.count == 64, hash.allSatisfy(\.isHexDigit) else { continue }
+            return hash
+        }
+        return nil
+    }
+
+    /// 앱이 스스로를 바꿔 끼울 수 있는 위치인가. 번들이 .app 이고, 격리 실행(App Translocation) 중이 아니며,
+    /// 번들과 그 폴더에 쓸 수 있어야 한다. 아니면 릴리스 페이지를 연다.
+    public static func canReplaceApp(at bundlePath: String, fileManager: FileManager = .default) -> Bool {
+        let path = (bundlePath as NSString).standardizingPath
+        guard path.hasSuffix(".app"), !path.contains("/AppTranslocation/") else { return false }
+        let parent = (path as NSString).deletingLastPathComponent
+        return fileManager.isWritableFile(atPath: parent) && fileManager.isWritableFile(atPath: path)
     }
 
     /// "1.2.10" 과 "1.2.9" 처럼 숫자 단위로 비교한다. 앞의 "v" 와 뒤의 "-beta" 같은 꼬리는 무시한다.
@@ -48,7 +95,15 @@ public enum UpdateCheck {
               !components(tag).isEmpty else { return nil }
         var version = tag
         if version.first == "v" || version.first == "V" { version.removeFirst() }
-        return Release(version: version, pageURL: page)
+        // 내려받기는 GitHub 의 https 주소만 받는다.
+        var assets: [String: URL] = [:]
+        for asset in object["assets"] as? [[String: Any]] ?? [] {
+            guard let name = asset["name"] as? String,
+                  let url = (asset["browser_download_url"] as? String).flatMap(URL.init(string:)),
+                  url.scheme == "https", url.host == "github.com" else { continue }
+            assets[name] = url
+        }
+        return Release(version: version, pageURL: page, assets: assets)
     }
 
     /// 자동 확인을 할 때가 됐는가.
@@ -68,14 +123,4 @@ public enum UpdateCheck {
         return parse(data)
     }
 
-    /// Homebrew cask 로 설치했는가. 그렇다면 brew 로 업데이트하도록 안내한다.
-    /// cask 는 앱을 /Applications 에 둔다. 다른 곳에서 실행 중인 복사본은 brew 로 업데이트되지 않으므로 아니라고 본다.
-    public static func isHomebrewInstall(bundlePath: String = Bundle.main.bundlePath,
-                                         fileManager: FileManager = .default) -> Bool {
-        guard (bundlePath as NSString).standardizingPath == "/Applications/Explorer.app" else { return false }
-        return ["/opt/homebrew/Caskroom/explorer-for-mac", "/usr/local/Caskroom/explorer-for-mac"]
-            .contains { fileManager.fileExists(atPath: $0) }
-    }
-
-    public static let homebrewCommand = "brew upgrade --cask explorer-for-mac"
 }
