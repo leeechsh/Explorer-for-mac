@@ -58,6 +58,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         tabs.tearDownAll()
         onClose?()
+        // AppKit 은 닫힌 창 객체를 한동안 놓지 않는다 (NSApp 의 이전 키 창 등). 창이 탭 컨트롤러와
+        // 모든 탭의 화면을 계속 쥐고 있지 않도록 닫힌 뒤 내용을 떼어 낸다. 남는 것은 빈 창 껍데기뿐이다.
+        if let window = notification.object as? NSWindow {
+            DispatchQueue.main.async { window.contentViewController = nil }
+        }
+        MemoryRelief.schedule()
     }
 
     func windowDidResize(_ notification: Notification) { positionTrafficLights() }
@@ -216,6 +222,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         let browser = browsers[index]
         detach(browser)
         browser.tearDown()
+        MemoryRelief.schedule()
     }
 
     func tearDownAll() {
@@ -355,5 +362,21 @@ private final class TabsRootView: NSView {
     override func layout() {
         super.layout()
         onLayout?()
+    }
+}
+
+/// 탭이나 창을 닫아 해제한 메모리를 시스템에 돌려준다. malloc 은 해제한 페이지를 다시 쓰려고 붙잡아 두어
+/// 활동 모니터의 메모리 값(footprint)이 줄지 않는다. 닫힌 뒤 정리가 끝날 즈음 한 번만 돌려준다.
+@MainActor
+enum MemoryRelief {
+    private static var pending = false
+
+    static func schedule() {
+        guard !pending else { return }
+        pending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            pending = false
+            DispatchQueue.global(qos: .utility).async { _ = malloc_zone_pressure_relief(nil, 0) }
+        }
     }
 }

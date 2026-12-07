@@ -148,6 +148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onClose = { [weak self, weak controller] in
             guard let self else { return }
             self.controllers.removeAll { $0 === controller }
+            // 마지막 창을 닫으면 Dock 에 남아 있는 동안 아이콘 캐시도 들고 있을 필요가 없다.
+            if self.controllers.isEmpty { IconCache.shared.invalidate() }
         }
         controllers.append(controller)
         controller.showWindow(nil)

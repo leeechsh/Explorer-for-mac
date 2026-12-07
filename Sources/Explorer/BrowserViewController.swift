@@ -207,6 +207,12 @@ final class BrowserViewController: NSViewController {
         stopCloudStatus(clear: false)
         previewPane.show(nil)
         NotificationCenter.default.removeObserver(self)
+        // 닫힌 탭의 항목 목록을 바로 놓는다. AppKit 이 닫힌 창을 한동안 붙잡고 있어(NSApp 의 이전 키 창,
+        // 끌어 놓기 등록 등) 이 컨트롤러가 늦게 해제되더라도 큰 폴더의 목록이 메모리에 남지 않게 한다.
+        rawItems = []
+        pendingResults = []
+        fileList.setItems([], selecting: [])
+        fileList.clearCloudStatuses()
     }
 
     // MARK: 탭 전환 포커스
