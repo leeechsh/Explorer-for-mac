@@ -2,6 +2,7 @@
 # swift build -c release 후 build/Explorer.app 번들을 만들고 ad-hoc 서명한다.
 # CONFIG=debug 로 실행하면 디버그 빌드로 번들을 만든다 (스냅숏·하네스 확인용).
 # release 는 Apple Silicon 과 Intel 을 함께 담은 유니버설 바이너리다.
+# ARCHS=arm64 또는 ARCHS=x86_64 로 한 아키텍처만 빌드할 수 있다 (GitHub Actions 릴리스가 이렇게 나눠 만든다).
 # SIGN_IDENTITY="Developer ID Application: ..." 를 주면 그 인증서와 hardened runtime 으로 서명한다 (공증용).
 set -euo pipefail
 
@@ -14,7 +15,12 @@ CONTENTS="$APP/Contents"
 CONFIG="${CONFIG:-release}"
 echo "==> swift build -c $CONFIG"
 ARCH_FLAGS=()
-[[ "$CONFIG" == release ]] && ARCH_FLAGS=(--arch arm64 --arch x86_64)
+if [[ "$CONFIG" == release ]]; then
+    for arch in ${ARCHS:-arm64 x86_64}; do
+        [[ "$arch" == arm64 || "$arch" == x86_64 ]] || { echo "알 수 없는 아키텍처: $arch" >&2; exit 1; }
+        ARCH_FLAGS+=(--arch "$arch")
+    done
+fi
 swift build -c "$CONFIG" --product Explorer ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
 BIN_DIR="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 

@@ -1,0 +1,130 @@
+# Builds Explorer for Apple silicon (arm64) and Intel (x86_64).
+# Pushing a tag like v1.4.0 runs the tests, builds both zips and publishes them as a GitHub release.
+# Running it by hand from the Actions tab builds both zips as workflow artifacts and publishes nothing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest stable Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          swift --version
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Translation check
+        run: python3 scripts/check-strings.py
+
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: test
+    runs-on: macos-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        arch: [arm64, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest stable Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+
+      - name: Read the version
+        id: version
+        run: |
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match CFBundleShortVersionString $version in Resources/Info.plist"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          ARCHS: ${{ matrix.arch }}
+        run: scripts/build-app.sh
+
+      - name: Check the app
+        run: |
+          app=build/Explorer.app
+          archs="$(lipo -archs "$app/Contents/MacOS/Explorer")"
+          echo "Architectures: $archs"
+          [[ "$archs" == "${{ matrix.arch }}" ]] || { echo "::error::Expected ${{ matrix.arch }}, got $archs"; exit 1; }
+          codesign --verify --strict "$app"
+          plutil -lint "$app/Contents/Info.plist"
+
+      - name: Package
+        id: package
+        run: |
+          zip="Explorer-${{ steps.version.outputs.version }}-${{ matrix.arch }}.zip"
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent build/Explorer.app "dist/$zip"
+          (cd dist && shasum -a 256 "$zip" > "$zip.sha256")
+          cat "dist/$zip.sha256"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Explorer-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          cat *.sha256 > SHA256SUMS.txt
+          rm *.sha256
+          cat > notes.md <<'EOF'
+          ## Download
+
+          | Your Mac | File |
+          |---|---|
+          | Apple silicon (M1 or later) | `Explorer-*-arm64.zip` |
+          | Intel | `Explorer-*-x86_64.zip` |
+
+          Unzip and drag **Explorer.app** into **Applications**.
+          This build is not notarized: the first time, click **Open Anyway** in **System Settings ▸ Privacy & Security**,
+          or run `xattr -dr com.apple.quarantine /Applications/Explorer.app`.
+          Checksums are in `SHA256SUMS.txt`.
+          EOF
+          gh release create "$TAG" Explorer-*.zip SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Explorer ${TAG#v}" --notes-file notes.md --generate-notes
