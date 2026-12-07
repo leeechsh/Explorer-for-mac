@@ -6,14 +6,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static var shared: AppDelegate { NSApp.delegate as! AppDelegate }
 
     private var controllers: [BrowserWindowController] = []
-    /// 마지막 창을 닫았지만 파일 작업이 남아 종료를 미뤘다. 작업이 끝나면 종료한다.
-    private var terminateWhenIdle = false { didSet { updateProgressQuitNotice() } }
     /// Cmd+Q 에서 "끝난 뒤 종료"를 골랐다. 작업이 끝나면 창이 있어도 종료한다.
     private var quitWhenIdle = false { didSet { updateProgressQuitNotice() } }
 
     /// 작업이 끝나면 종료한다는 것을 진행률 창에도 보인다.
     private func updateProgressQuitNotice() {
-        FileProgressCenter.shared.quitsWhenDone = quitWhenIdle || (terminateWhenIdle && controllers.isEmpty)
+        FileProgressCenter.shared.quitsWhenDone = quitWhenIdle
     }
 
     /// 현재 키 창의 탐색 화면.
@@ -67,12 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: 종료 (R1)
 
-    /// Windows 처럼 창을 닫아도 파일 작업은 끝까지 한다. 작업이 남아 있으면 끝난 뒤 종료한다.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        guard AppState.shared.operations.isBusy else { return true }
-        terminateWhenIdle = true
-        return false
-    }
+    /// 마지막 창을 닫아도 종료하지 않고 Dock 에 남는다. 다음에 Dock 아이콘을 누르면 다시 띄우지 않고
+    /// 창만 열므로 빠르다. 파일 작업도 창 없이 끝까지 한다. 종료는 Cmd+Q 나 Dock 메뉴의 "종료"로만 한다.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard AppState.shared.operations.isBusy else { return .terminateNow }
@@ -102,17 +97,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func operationsDidFinish() {
-        let quit = quitWhenIdle || (terminateWhenIdle && controllers.isEmpty)
+        let quit = quitWhenIdle
         quitWhenIdle = false
-        terminateWhenIdle = false
         if quit { NSApp.terminate(nil); return }
         UpdateController.shared.showPendingIfAny()
     }
 
+    /// Dock 아이콘을 눌렀다. 탐색기 창이 하나도 없으면 홈 폴더로 새 창을 연다.
+    /// 최소화된 창만 있으면 AppKit 기본 동작(창 되살리기)에 맡긴다.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag {
-            terminateWhenIdle = false
+        if !flag, controllers.isEmpty {
             openWindow(at: Location.home)
+            return false
         }
         return true
     }
@@ -143,9 +139,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onClose = { [weak self, weak controller] in
             guard let self else { return }
             self.controllers.removeAll { $0 === controller }
-            // 진행률 창이 떠 있으면 마지막 탐색기 창을 닫아도 AppKit 은 마지막 창으로 보지 않는다.
-            // 그래도 작업이 끝나면 종료하도록 직접 표시한다 (R1).
-            if self.controllers.isEmpty, AppState.shared.operations.isBusy { self.terminateWhenIdle = true }
         }
         controllers.append(controller)
         controller.showWindow(nil)
