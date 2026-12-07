@@ -113,6 +113,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Dock 아이콘 우클릭 메뉴. Finder 처럼 "새 창" 으로 창을 하나 더 연다 (열린 창 목록과 종료는 시스템이 붙인다).
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        let item = NSMenuItem(title: L("새 창"), action: #selector(newWindow(_:)), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return menu
+    }
+
     /// Dock 아이콘에 폴더를 끌어다 놓거나 `open -a` 로 연 경우.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
