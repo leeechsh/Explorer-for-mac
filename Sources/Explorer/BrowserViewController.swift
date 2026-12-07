@@ -197,6 +197,8 @@ final class BrowserViewController: NSViewController {
     /// 창이 닫힐 때 백그라운드 작업과 감시를 멈춘다.
     func tearDown() {
         isClosed = true
+        if let deniedObserver { NotificationCenter.default.removeObserver(deniedObserver) }
+        deniedObserver = nil
         search?.cancel()
         search = nil
         watcher?.stop()
@@ -326,6 +328,34 @@ final class BrowserViewController: NSViewController {
         loadCurrent(selecting: selecting ?? fileList.selectedURLs, rename: rename)
     }
 
+    /// 권한이 없어 읽지 못한 폴더. 휴지통 같은 보호 폴더는 전체 디스크 접근 권한이 있어야 열린다.
+    /// 설정에서 권한을 켜고 앱으로 돌아오면 저절로 다시 읽는다.
+    private var deniedLocation: URL?
+
+    private func showPermissionDenied(_ url: URL) {
+        deniedLocation = url
+        let name = FileManager.default.displayName(atPath: url.path)
+        fileList.showMessage(L("“%@” 폴더를 볼 권한이 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한에서 Explorer를 켜면 열 수 있습니다.", name),
+                             action: L("전체 디스크 접근 권한 열기")) {
+            if let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+                NSWorkspace.shared.open(settings)
+            }
+        }
+        if deniedObserver == nil {
+            deniedObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let denied = self.deniedLocation, Location.same(denied, self.currentURL) else { return }
+                    self.deniedLocation = nil
+                    self.reload()
+                }
+            }
+        }
+    }
+
+    private var deniedObserver: NSObjectProtocol?
+
     @objc func refresh(_ sender: Any?) {
         IconCache.shared.invalidate()
         if isThisMac { thisMacView.reload() }
@@ -386,7 +416,11 @@ final class BrowserViewController: NSViewController {
                 self.stopCloudStatus(clear: true)
                 self.rawItems = []
                 self.applyItems(selecting: [])
-                self.fileList.showMessage(error.localizedDescription)
+                if FileAccess.isPermissionDenied(error) {
+                    self.showPermissionDenied(url)
+                } else {
+                    self.fileList.showMessage(error.localizedDescription)
+                }
             }
         }
         watcher = DirectoryWatcher(url: url) { [weak self] in

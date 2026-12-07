@@ -41,3 +41,24 @@ final class LocationsTests: TemporaryDirectoryTestCase {
         XCTAssertTrue(CloudDriveLister.drives(home: root).isEmpty)
     }
 }
+
+final class FileAccessTests: XCTestCase {
+    func testPermissionErrorsAreRecognised() {
+        XCTAssertTrue(FileAccess.isPermissionDenied(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)))
+        XCTAssertTrue(FileAccess.isPermissionDenied(NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))))
+        let wrapped = NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError,
+                              userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))])
+        XCTAssertTrue(FileAccess.isPermissionDenied(wrapped))
+        XCTAssertFalse(FileAccess.isPermissionDenied(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError)))
+    }
+
+    func testTrashListingWithoutFullDiskAccessIsPermissionDenied() throws {
+        guard let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask).first else { return }
+        do {
+            _ = try DirectoryLister.contents(of: trash, showHidden: false)
+        } catch {
+            // Without Full Disk Access the listing fails; it must be classed as a permission problem.
+            XCTAssertTrue(FileAccess.isPermissionDenied(error), "\(error)")
+        }
+    }
+}

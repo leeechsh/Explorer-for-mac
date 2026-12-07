@@ -26,6 +26,9 @@ final class FileListController: NSObject {
     private let collectionScroll = OverlayScrollView()
     /// 빈 폴더·오류 안내.
     let messageLabel = UI.label("", color: Theme.secondaryText)
+    /// 안내 아래의 단추 (예: 전체 디스크 접근 권한 설정 열기).
+    private let messageButton = ThemedButton(title: "", symbol: nil, target: nil, action: nil)
+    private var messageAction: (() -> Void)?
 
     private(set) var items: [FileItem] = []
     var mode: ViewMode = .details { didSet { if oldValue != mode { applyMode(from: oldValue) } } }
@@ -81,6 +84,20 @@ final class FileListController: NSObject {
             messageLabel.widthAnchor.constraint(lessThanOrEqualTo: containerView.widthAnchor, constant: -40),
         ])
         messageLabel.isHidden = true
+        messageLabel.maximumNumberOfLines = 0
+        messageLabel.lineBreakMode = .byWordWrapping
+        messageLabel.preferredMaxLayoutWidth = 420
+        containerView.addSubview(messageButton)
+        messageButton.isAccent = true
+        messageButton.horizontalPadding = 14
+        messageButton.fixedHeight = 32
+        messageButton.target = self
+        messageButton.action = #selector(messageButtonPressed(_:))
+        messageButton.isHidden = true
+        NSLayoutConstraint.activate([
+            messageButton.centerXAnchor.constraint(equalTo: containerView.centerXAnchor),
+            messageButton.topAnchor.constraint(equalTo: messageLabel.bottomAnchor, constant: Theme.Space.m),
+        ])
         applyMode(from: mode)
     }
 
@@ -127,6 +144,10 @@ final class FileListController: NSObject {
         tableView.autosaveTableColumns = true
         // 예전에 76 으로 저장된 폭을 되돌린다.
         tableView.tableColumns.first { $0.identifier == Column.status }?.width = Self.statusWidth
+        // 저장된 배치가 숨김 상태까지 되살린다. 상태·폴더 열은 위치에 따라 켜므로 처음에는 다시 숨긴다.
+        for hidden in [Column.folder, Column.status] {
+            tableView.tableColumns.first { $0.identifier == hidden }?.isHidden = true
+        }
 
         tableView.registerForDraggedTypes([.fileURL])
         tableView.setDraggingSourceOperationMask(.every, forLocal: true)
@@ -267,6 +288,22 @@ final class FileListController: NSObject {
     func showMessage(_ text: String?) {
         messageLabel.stringValue = text ?? ""
         messageLabel.isHidden = text == nil
+        messageButton.isHidden = true
+        messageAction = nil
+    }
+
+    /// 안내와 함께 단추 하나를 보인다.
+    func showMessage(_ text: String, action title: String, _ handler: @escaping () -> Void) {
+        showMessage(text)
+        messageButton.title = title
+        messageButton.setAccessibilityLabel(title)
+        messageButton.invalidateIntrinsicContentSize()
+        messageButton.isHidden = false
+        messageAction = handler
+    }
+
+    @objc private func messageButtonPressed(_ sender: Any?) {
+        messageAction?()
     }
 
     func displayName(_ item: FileItem) -> String {

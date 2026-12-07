@@ -458,3 +458,15 @@ public final class DirectoryWatcher: @unchecked Sendable {
         }
     }
 }
+
+/// 읽기 오류 분류.
+public enum FileAccess {
+    /// 권한이 없어 읽지 못했다. macOS 개인정보 보호(전체 디스크 접근 권한)가 막은 ~/.Trash 같은 폴더도 여기에 든다.
+    public static func isPermissionDenied(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain, error.code == NSFileReadNoPermissionError { return true }
+        if error.domain == NSPOSIXErrorDomain, [Int(EPERM), Int(EACCES)].contains(error.code) { return true }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? Error { return isPermissionDenied(underlying) }
+        return false
+    }
+}

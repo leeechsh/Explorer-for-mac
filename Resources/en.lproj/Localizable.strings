@@ -243,3 +243,5 @@
 "일부 항목의 공간을 확보하지 못했습니다." = "Couldn’t free up space for some items.";
 "위치" = "Locations";
 "꺼내기" = "Eject";
+"“%@” 폴더를 볼 권한이 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한에서 Explorer를 켜면 열 수 있습니다." = "You don’t have permission to view “%@”. Turn on Explorer in System Settings > Privacy & Security > Full Disk Access to open it.";
+"전체 디스크 접근 권한 열기" = "Open Full Disk Access";

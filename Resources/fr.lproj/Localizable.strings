@@ -243,3 +243,5 @@
 "일부 항목의 공간을 확보하지 못했습니다." = "Impossible de libérer l’espace de certains éléments.";
 "위치" = "Emplacements";
 "꺼내기" = "Éjecter";
+"“%@” 폴더를 볼 권한이 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 전체 디스크 접근 권한에서 Explorer를 켜면 열 수 있습니다." = "Vous n’avez pas l’autorisation d’afficher « %@ ». Activez Explorer dans Réglages Système > Confidentialité et sécurité > Accès complet au disque pour l’ouvrir.";
+"전체 디스크 접근 권한 열기" = "Ouvrir Accès complet au disque";
