@@ -109,7 +109,9 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
-        scroll.contentInsets = NSEdgeInsets(top: 6, left: 0, bottom: 6, right: 0)
+        // 첫 항목(홈)이 명령 모음 구분선에 붙지 않도록 위에 12 를 둔다. 자동 조정을 끄지 않으면 이 값이 무시된다.
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsets(top: Theme.Space.m, left: 0, bottom: Theme.Space.s, right: 0)
         // 탐색 창은 반투명 재질 (DESIGN 4장).
         UI.pin(background, to: self)
         UI.pin(scroll, to: self)
