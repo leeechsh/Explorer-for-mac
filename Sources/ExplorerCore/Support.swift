@@ -91,14 +91,16 @@ public final class FileSearch: @unchecked Sendable {
         defer { lock.withLock { running = false } }
         var options: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
         if !showHidden { options.insert(.skipsHiddenFiles) }
+        // A symlinked search root is followed; links found inside it are not (avoids cycles).
+        let location = SymlinkLocation(root)
         guard let enumerator = FileManager.default.enumerator(
-            at: root, includingPropertiesForKeys: [.isDirectoryKey, .isHiddenKey],
+            at: location.resolved, includingPropertiesForKeys: [.isDirectoryKey, .isHiddenKey],
             options: options, errorHandler: { _, _ in true }
         ) else { return }
         var batch: [FileItem] = []
         let limit = max(1, batchSize)
         while !isCancelled, let url = enumerator.nextObject() as? URL {
-            guard let item = try? FileItem.load(url) else { continue }
+            guard let item = try? FileItem.load(location.mapped(url)) else { continue }
             if !showHidden && item.isHidden { enumerator.skipDescendants(); continue }
             guard WildcardMatcher.matches(item.name, pattern: query) else { continue }
             batch.append(item)

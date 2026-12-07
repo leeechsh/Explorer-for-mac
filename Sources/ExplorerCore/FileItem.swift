@@ -59,11 +59,37 @@ public struct FileItem: Hashable, Identifiable, Sendable {
 
 public enum DirectoryLister {
     /// 폴더의 직속 항목. showHidden=false 면 숨김(점 파일, hidden 플래그) 제외.
+    /// 링크로 연 폴더는 대상 폴더를 읽되, 항목 경로는 링크 경로 아래에 둔다(주소 표시줄이 링크 경로를 유지).
     public static func contents(of url: URL, showHidden: Bool) throws -> [FileItem] {
+        let location = SymlinkLocation(url)
         let urls = try FileManager.default.contentsOfDirectory(
-            at: url, includingPropertiesForKeys: [.isHiddenKey, .isDirectoryKey],
+            at: location.resolved, includingPropertiesForKeys: [.isHiddenKey, .isDirectoryKey],
             options: showHidden ? [] : [.skipsHiddenFiles]
         )
-        return try urls.map { try FileItem.load($0) }.filter { showHidden || !$0.isHidden }
+        return try urls.map { try FileItem.load(location.requested.appendingPathComponent($0.lastPathComponent)) }
+            .filter { showHidden || !$0.isHidden }
+    }
+}
+
+/// contentsOfDirectory(at:) 와 enumerator(at:) 는 마지막 경로 요소가 폴더 링크이면
+/// 따라가지 않는다(ENOTDIR 또는 빈 결과). 대상 경로로 읽고, 결과를 원래 경로로 되돌린다.
+struct SymlinkLocation {
+    let requested: URL
+    let resolved: URL
+
+    init(_ url: URL) {
+        requested = url.standardizedFileURL
+        resolved = requested.resolvingSymlinksInPath()
+    }
+
+    /// resolved 아래의 URL 을 requested 아래의 같은 상대 경로로 바꾼다.
+    func mapped(_ url: URL) -> URL {
+        guard requested.path != resolved.path else { return url }
+        let base = resolved.path == "/" ? "/" : resolved.path + "/"
+        // FileManager can report the same tree with or without /private (e.g. /var ↔ /private/var).
+        for prefix in [base, "/private" + base] where url.path.hasPrefix(prefix) {
+            return requested.appendingPathComponent(String(url.path.dropFirst(prefix.count)))
+        }
+        return url
     }
 }

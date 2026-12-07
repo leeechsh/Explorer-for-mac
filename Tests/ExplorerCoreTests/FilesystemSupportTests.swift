@@ -38,6 +38,48 @@ final class FilesystemSupportTests: TemporaryDirectoryTestCase {
         XCTAssertEqual(item.name, "link")
     }
 
+    func testDirectoryListerListsSymlinkedFoldersUnderTheLinkPath() throws {
+        try file("target/inner.txt", "abc")
+        try file("target/.hidden.txt")
+        let absolute = root.appendingPathComponent("absolute")
+        try manager.createSymbolicLink(at: absolute, withDestinationURL: root.appendingPathComponent("target"))
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("relative").path, withDestinationPath: "target")
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("chain").path, withDestinationPath: "relative")
+        for name in ["absolute", "relative", "chain"] {
+            let link = root.appendingPathComponent(name)
+            let items = try DirectoryLister.contents(of: link, showHidden: false)
+            XCTAssertEqual(items.map(\.url.path), [link.appendingPathComponent("inner.txt").standardizedFileURL.path], name)
+            XCTAssertEqual(items.first?.size, 3, name)
+            XCTAssertEqual(try DirectoryLister.contents(of: link, showHidden: true).count, 2, name)
+        }
+    }
+
+    func testDirectoryListerKeepsDanglingAndLoopingLinksAsItems() throws {
+        try file("normal.txt")
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("dangling").path, withDestinationPath: "missing")
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("loopA").path, withDestinationPath: "loopB")
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("loopB").path, withDestinationPath: "loopA")
+        let items = try DirectoryLister.contents(of: root, showHidden: false)
+        XCTAssertEqual(Set(items.map(\.name)), ["normal.txt", "dangling", "loopA", "loopB"])
+        XCTAssertTrue(items.filter { $0.name != "normal.txt" }.allSatisfy { $0.isSymlink && !$0.isNavigable })
+        // Every item shares the listed folder's path form, broken links included (no stray /private prefix).
+        XCTAssertEqual(Set(items.map { $0.url.deletingLastPathComponent().path }).count, 1)
+    }
+
+    func testFileSearchFollowsSymlinkedRootButNotNestedLinks() throws {
+        try file("target/inner.txt")
+        try file("target/sub/deep.txt")
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("target/cycle").path, withDestinationPath: "..")
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("link").path, withDestinationPath: "target")
+        let link = root.appendingPathComponent("link")
+        var results: [FileItem] = []
+        FileSearch(root: link, query: "*.txt", showHidden: false).run { results += $0 }
+        XCTAssertEqual(Set(results.map(\.url.path)), [
+            link.appendingPathComponent("inner.txt").standardizedFileURL.path,
+            link.appendingPathComponent("sub/deep.txt").standardizedFileURL.path,
+        ])
+    }
+
     func testDirectoryListerFiltersHiddenAndReturnsOnlyDirectChildren() throws {
         try file("visible.txt")
         try file(".hidden.txt")
