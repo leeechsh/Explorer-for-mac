@@ -47,10 +47,21 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private var isPositioningTrafficLights = false
+    /// 옮기는 도중에 AppKit 이 버튼을 또 옮겼다. 한 번 더 맞춘다.
+    private var trafficLightsMovedDuringPass = false
+    private var trafficLightsCheckScheduled = false
 
     @objc private func titlebarFrameChanged(_ note: Notification) {
-        guard !isPositioningTrafficLights else { return }
+        // 옮기는 도중의 알림을 버리면 그사이 AppKit 이 옮긴 버튼(예: 확대 버튼)이 제자리에 남는다.
+        guard !isPositioningTrafficLights else { trafficLightsMovedDuringPass = true; return }
         positionTrafficLights()
+        // AppKit 이 알림 뒤에 같은 배치 안에서 또 옮기는 경우를 위해 다음 차례에 한 번 더 확인한다.
+        guard !trafficLightsCheckScheduled else { return }
+        trafficLightsCheckScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.trafficLightsCheckScheduled = false
+            self?.positionTrafficLights()
+        }
     }
 
     override func showWindow(_ sender: Any?) {
@@ -85,9 +96,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         guard let window, !window.styleMask.contains(.fullScreen), !isPositioningTrafficLights,
               let close = window.standardWindowButton(.closeButton),
               let titlebar = close.superview, let container = titlebar.superview else { return }
-        // 여기서 바꾸는 틀도 알림을 보낸다. 그 알림으로 다시 들어오지 않게 막는다.
+        // 여기서 바꾸는 틀도 알림을 보낸다. 그 알림으로 다시 들어오지 않게 막되, 도중에 버튼이 또 움직였으면
+        // 모두 제자리에 설 때까지 (몇 번 안에) 다시 맞춘다.
         isPositioningTrafficLights = true
         defer { isPositioningTrafficLights = false }
+        for _ in 0..<4 {
+            trafficLightsMovedDuringPass = false
+            layoutTrafficLights(window: window, titlebar: titlebar, container: container)
+            if !trafficLightsMovedDuringPass { break }
+        }
+    }
+
+    private func layoutTrafficLights(window: NSWindow, titlebar: NSView, container: NSView) {
         let stripHeight = Theme.Metric.tabStripHeight
         let centerFromTop = TabStripView.tabCenterFromTop
         var containerFrame = container.frame
