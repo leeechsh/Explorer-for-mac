@@ -225,3 +225,14 @@
 "탐색기 도움말" = "Explorer Help";
 "문제 보고…" = "Report an Issue…";
 "GitHub 에서 별 주기" = "Star on GitHub";
+
+"상태" = "Status";
+"상태:" = "Status:";
+"온라인에서만 사용 가능" = "Available when online";
+"이 Mac에서 사용 가능" = "Available on this Mac";
+"동기화 중" = "Syncing";
+"동기화 오류" = "Sync error";
+"동기화에서 제외됨" = "Excluded from sync";
+"공유됨" = "Shared";
+"이 파일은 온라인에서만 사용할 수 있습니다." = "This file is only available online.";
+"다운로드하여 미리 보기" = "Download and Preview";

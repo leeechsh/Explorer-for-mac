@@ -32,6 +32,8 @@ final class BrowserViewController: NSViewController {
     private var search: FileSearch?
     private var watcher: DirectoryWatcher?
     private var loadGeneration = 0
+    private let cloudLoader = CloudStatusLoader()
+    private var cloudPollTimer: Timer?
     /// 목록에 내용이 표시된 폴더(Location.key). 검색 결과나 다른 폴더를 보이는 중이면 현재 위치와 다르다.
     private var listedLocation: String?
     /// 화면에 아직 넣지 않은 검색 결과. 몇 묶음씩 모아서 백그라운드에서 정렬한다 (M8).
@@ -200,6 +202,7 @@ final class BrowserViewController: NSViewController {
         watcher?.stop()
         watcher = nil
         loadGeneration += 1
+        stopCloudStatus(clear: false)
         previewPane.show(nil)
         NotificationCenter.default.removeObserver(self)
     }
@@ -341,6 +344,7 @@ final class BrowserViewController: NSViewController {
             fileList.containerView.isHidden = true
             rawItems = []
             listedLocation = nil
+            stopCloudStatus(clear: true)
             fileList.setItems([], selecting: [])
             updateStatus()
             return
@@ -350,6 +354,7 @@ final class BrowserViewController: NSViewController {
         let key = Location.key(currentURL)
         if listedLocation != key {
             listedLocation = nil
+            stopCloudStatus(clear: true)
             rawItems = []
             fileList.setItems([], selecting: [])
             fileList.showMessage(nil)
@@ -376,7 +381,9 @@ final class BrowserViewController: NSViewController {
                 self.applyItems(selecting: selecting)
                 self.fileList.showMessage(items.isEmpty ? L("이 폴더는 비어 있습니다.") : nil)
                 if let rename { self.fileList.beginRename(rename) }
+                self.startCloudStatus()
             case .failure(let error):
+                self.stopCloudStatus(clear: true)
                 self.rawItems = []
                 self.applyItems(selecting: [])
                 self.fileList.showMessage(error.localizedDescription)
@@ -419,6 +426,7 @@ final class BrowserViewController: NSViewController {
         loadGeneration += 1
         let generation = loadGeneration
         searchQuery = query
+        stopCloudStatus(clear: false)
         rawItems = []
         pendingResults = []
         listedLocation = nil
@@ -509,6 +517,63 @@ final class BrowserViewController: NSViewController {
     private func finishSearchDisplay() {
         statusBar.setActivity(nil)
         fileList.showMessage(rawItems.isEmpty ? L("검색 조건과 일치하는 항목이 없습니다.") : nil)
+        startCloudStatus()
+    }
+
+    // MARK: 클라우드 동기화 상태
+
+    /// 목록이 보인 뒤 상태를 백그라운드에서 채운다. 클라우드 폴더가 아니면 아무것도 읽지 않는다.
+    private func startCloudStatus() {
+        cloudPollTimer?.invalidate()
+        cloudPollTimer = nil
+        guard !isClosed, !isThisMac, CloudStatusReader.isCloudLocation(currentURL) else {
+            stopCloudStatus(clear: true)
+            return
+        }
+        fileList.showsStatusColumn = true
+        fileList.retainCloudStatuses(for: Set(rawItems.map(\.url)))
+        loadCloudStatus(fileList.urlsVisibleFirst)
+    }
+
+    private func loadCloudStatus(_ urls: [URL]) {
+        let generation = loadGeneration
+        cloudLoader.load(urls, onBatch: { [weak self] batch in
+            MainActor.assumeIsolated {
+                guard let self, generation == self.loadGeneration else { return }
+                self.fileList.applyCloudStatus(batch)
+            }
+        }, onFinish: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, generation == self.loadGeneration else { return }
+                self.scheduleCloudPoll()
+            }
+        })
+    }
+
+    /// 올리기 진행은 폴더 감시로 알 수 없으므로, 동기화 중인 항목만 2.5초마다 다시 읽는다. 모두 끝나면 멈춘다.
+    private func scheduleCloudPoll() {
+        cloudPollTimer?.invalidate()
+        cloudPollTimer = nil
+        let listed = Set(fileList.items.map(\.url))
+        let syncing = fileList.cloudStatuses.filter { $0.value.needsPolling && listed.contains($0.key) }.map(\.key)
+        guard !syncing.isEmpty, !isClosed else { return }
+        let generation = loadGeneration
+        cloudPollTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, generation == self.loadGeneration, !self.isClosed else { return }
+                self.loadCloudStatus(syncing)
+            }
+        }
+    }
+
+    private func stopCloudStatus(clear: Bool) {
+        cloudLoader.cancel()
+        cloudPollTimer?.invalidate()
+        cloudPollTimer = nil
+        if clear {
+            fileList.clearCloudStatuses()
+            fileList.showsStatusColumn = false
+        }
     }
 
     /// 검색을 끝내고 폴더 목록으로 돌아간다.

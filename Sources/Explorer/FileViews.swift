@@ -114,6 +114,8 @@ final class FileCollectionView: NSCollectionView {
 final class FileIconItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("FileIconItem")
     private var mode: ViewMode = .mediumIcons
+    /// 아이콘 왼쪽 아래의 동기화 상태 배지. 목록 보기(16pt 아이콘)에서는 쓰지 않는다.
+    private let badge = NSImageView()
 
     static func itemSize(for mode: ViewMode) -> NSSize {
         switch mode {
@@ -143,6 +145,10 @@ final class FileIconItem: NSCollectionViewItem {
         text.lineBreakMode = .byTruncatingTail
         container.addSubview(image)
         container.addSubview(text)
+        badge.imageScaling = .scaleProportionallyUpOrDown
+        badge.wantsLayer = true
+        badge.isHidden = true
+        container.addSubview(badge)
         container.owner = self
         imageView = image
         textField = text
@@ -154,9 +160,10 @@ final class FileIconItem: NSCollectionViewItem {
         isHovered = false
     }
 
-    func configure(name: String, icon: NSImage, mode: ViewMode, alpha: CGFloat) {
+    func configure(name: String, icon: NSImage, mode: ViewMode, alpha: CGFloat, cloudStatus: CloudStatus? = nil) {
         self.mode = mode
         imageView?.image = icon
+        setCloudStatus(cloudStatus)
         guard let text = textField else { return }
         text.stringValue = name
         text.toolTip = name
@@ -175,6 +182,15 @@ final class FileIconItem: NSCollectionViewItem {
         updateHighlight()
     }
 
+    func setCloudStatus(_ status: CloudStatus?) {
+        let symbol = mode == .list ? nil : status.flatMap { CloudStatusStyle.badgeSymbol(for: $0.state) }
+        badge.isHidden = symbol == nil
+        badge.image = symbol.map { Theme.symbol($0.name, nil, size: 14, weight: .semibold) }
+        badge.contentTintColor = symbol?.color
+        badge.toolTip = status.map(CloudStatusStyle.description)
+        view.needsLayout = true
+    }
+
     /// FileIconCellView.layout 에서 부른다.
     func layoutSubviews(in bounds: NSRect) {
         guard let image = imageView, let text = textField else { return }
@@ -186,6 +202,11 @@ final class FileIconItem: NSCollectionViewItem {
             let top = bounds.height - side - 8
             image.frame = NSRect(x: (bounds.width - side) / 2, y: top, width: side, height: side)
             text.frame = NSRect(x: 6, y: 4, width: bounds.width - 12, height: max(top - 6, 17))
+            // 배지: 아이콘 왼쪽 아래. 바탕 원을 깔아 아이콘 위에서도 읽히게 한다.
+            let size: CGFloat = side >= 96 ? 22 : 16
+            badge.frame = NSRect(x: image.frame.minX, y: image.frame.minY, width: size, height: size)
+            badge.layer?.cornerRadius = size / 2
+            badge.layer?.backgroundColor = Theme.contentBackground.cgColor
         }
     }
 

@@ -66,6 +66,9 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
             if single.isSymlink { attributes.append(L("바로 가기(심볼릭 링크)")) }
             if !FileManager.default.isWritableFile(atPath: single.url.path) { attributes.append(L("읽기 전용")) }
             if !attributes.isEmpty { rows.append([caption(L("특성:")), value(attributes.joined(separator: ", "))]) }
+            if let status = CloudStatusReader.status(of: single.url) {
+                rows.append([caption(L("상태:")), value(CloudStatusStyle.description(status))])
+            }
         }
 
         let grid = NSGridView(views: rows)

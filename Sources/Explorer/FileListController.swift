@@ -33,6 +33,22 @@ final class FileListController: NSObject {
     var showsFolderColumn = false {
         didSet { tableView.tableColumns.first { $0.identifier == Column.folder }?.isHidden = !showsFolderColumn }
     }
+    /// 클라우드 드라이브 폴더에서만 보인다.
+    var showsStatusColumn = false {
+        didSet {
+            guard showsStatusColumn != oldValue,
+                  let index = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.status }) else { return }
+            // A layout saved before this column existed restores it last, off to the right of Size.
+            if showsStatusColumn, let size = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.size }),
+               index > size, let name = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.name }) {
+                tableView.moveColumn(index, toColumn: name + 1)
+            }
+            tableView.tableColumns.first { $0.identifier == Column.status }?.isHidden = !showsStatusColumn
+            fitNameColumn()
+        }
+    }
+    /// 동기화 상태. FileItem 과 따로 두어 상태가 바뀌어도 정렬·선택을 건드리지 않고 셀만 다시 칠한다.
+    private(set) var cloudStatuses: [URL: CloudStatus] = [:]
 
     private var activeRename: RenameEditor?
     var isRenaming: Bool { activeRename != nil }
@@ -45,6 +61,7 @@ final class FileListController: NSObject {
         static let type = NSUserInterfaceItemIdentifier("type")
         static let size = NSUserInterfaceItemIdentifier("size")
         static let folder = NSUserInterfaceItemIdentifier("folder")
+        static let status = NSUserInterfaceItemIdentifier("cloudStatus")
     }
 
     var activeView: NSView { mode == .details ? tableView : collectionView }
@@ -90,11 +107,17 @@ final class FileListController: NSObject {
         tableView.setAccessibilityLabel(L("파일 목록"))
 
         addColumn(Column.name, L("이름"), width: 320, sortKey: .name)
+        addColumn(Column.status, L("상태"), width: 76, sortKey: nil)
+        // Fits the header in every language; also widens a narrower width restored from a saved layout.
+        tableView.tableColumns.last?.minWidth = 76
         addColumn(Column.date, L("수정한 날짜"), width: 160, sortKey: .dateModified)
         addColumn(Column.type, L("유형"), width: 150, sortKey: .type)
         addColumn(Column.size, L("크기"), width: 100, sortKey: .size)
         addColumn(Column.folder, L("폴더"), width: 300, sortKey: nil)
-        tableView.tableColumns.last?.isHidden = true
+        // By identifier: a restored layout can put any column last.
+        for hidden in [Column.folder, Column.status] {
+            tableView.tableColumns.first { $0.identifier == hidden }?.isHidden = true
+        }
         tableView.autosaveName = "ExplorerDetailsColumns"
         tableView.autosaveTableColumns = true
 
@@ -300,6 +323,57 @@ final class FileListController: NSObject {
         }
     }
 
+    // MARK: 클라우드 동기화 상태
+
+    /// 보이는 항목을 앞에 둔 URL. 큰 폴더에서 화면에 있는 상태부터 채운다.
+    var urlsVisibleFirst: [URL] {
+        let visible: [Int]
+        if mode == .details {
+            let range = tableView.rows(in: tableView.visibleRect)
+            visible = Array(range.location..<range.location + range.length)
+        } else {
+            visible = collectionView.indexPathsForVisibleItems().map(\.item).sorted()
+        }
+        let first = visible.filter { $0 < items.count }
+        let firstSet = Set(first)
+        return first.map { items[$0].url } + items.indices.filter { !firstSet.contains($0) }.map { items[$0].url }
+    }
+
+    func clearCloudStatuses() {
+        guard !cloudStatuses.isEmpty else { return }
+        cloudStatuses = [:]
+        refreshCloudStatusCells(nil)
+    }
+
+    /// 목록에서 사라진 항목의 상태를 버린다. 남은 항목은 새 값이 올 때까지 이전 아이콘을 유지한다(깜박임 방지).
+    func retainCloudStatuses(for urls: Set<URL>) {
+        cloudStatuses = cloudStatuses.filter { urls.contains($0.key) }
+    }
+
+    func applyCloudStatus(_ batch: CloudStatusBatch) {
+        var changed = Set<URL>()
+        for url in batch.checked where cloudStatuses[url] != batch.statuses[url] {
+            cloudStatuses[url] = batch.statuses[url]
+            changed.insert(url)
+        }
+        if !changed.isEmpty { refreshCloudStatusCells(changed) }
+    }
+
+    /// 보이는 셀만 고친다. 선택과 스크롤은 그대로다. urls 가 nil 이면 보이는 셀 모두.
+    private func refreshCloudStatusCells(_ urls: Set<URL>?) {
+        if let column = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.status }) {
+            tableView.enumerateAvailableRowViews { rowView, row in
+                guard row < self.items.count, urls?.contains(self.items[row].url) ?? true else { return }
+                (rowView.view(atColumn: column) as? CloudStatusCellView)?.configure(self.cloudStatuses[self.items[row].url])
+            }
+        }
+        for indexPath in collectionView.indexPathsForVisibleItems() where indexPath.item < items.count {
+            let url = items[indexPath.item].url
+            guard urls?.contains(url) ?? true else { continue }
+            (collectionView.item(at: indexPath) as? FileIconItem)?.setCloudStatus(cloudStatuses[url])
+        }
+    }
+
     // MARK: 이름 바꾸기 (F3)
 
     func beginRename(_ url: URL) {
@@ -386,6 +460,16 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
         guard let column = tableColumn, row < items.count else { return nil }
         let item = items[row]
         let id = column.identifier
+        if id == Column.status {
+            let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? CloudStatusCellView) ?? {
+                let cell = CloudStatusCellView()
+                cell.identifier = id
+                return cell
+            }()
+            cell.configure(cloudStatuses[item.url])
+            cell.alphaValue = itemAlpha(item)
+            return cell
+        }
         let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView) ?? makeCell(id)
         guard let text = cell.textField else { return cell }
         switch id {
@@ -483,7 +567,7 @@ extension FileListController: NSCollectionViewDataSource, NSCollectionViewDelega
         if let cell = view as? FileIconItem, indexPath.item < items.count {
             let item = items[indexPath.item]
             cell.configure(name: displayName(item), icon: IconCache.shared.icon(for: item.url),
-                           mode: mode, alpha: itemAlpha(item))
+                           mode: mode, alpha: itemAlpha(item), cloudStatus: cloudStatuses[item.url])
         }
         return view
     }
