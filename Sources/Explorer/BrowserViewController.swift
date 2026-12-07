@@ -436,8 +436,11 @@ final class BrowserViewController: NSViewController {
     }
 
     /// 정렬해서 목록에 넣는다 (V2: 폴더 우선, 자연 정렬).
+    /// rawItems 자체를 정렬된 배열로 바꿔 목록과 같은 저장소를 함께 쓴다. 정렬 전 배열을 따로 두면
+    /// 큰 폴더에서 항목 배열이 두 벌이 된다. 정렬 순서가 바뀌면 이 배열을 다시 정렬하면 된다.
     private func applyItems(selecting: [URL]) {
-        fileList.setItems(FileSorter.sorted(rawItems, by: sortOrder), selecting: selecting)
+        rawItems = FileSorter.sorted(rawItems, by: sortOrder)
+        fileList.setItems(rawItems, selecting: selecting)
         updateStatus()
     }
 
@@ -525,7 +528,8 @@ final class BrowserViewController: NSViewController {
                 }
                 return
             }
-            self.rawItems = combined
+            // 정렬된 배열 하나를 목록과 함께 쓴다 (applyItems 와 같다).
+            self.rawItems = sorted
             if order == self.sortOrder {
                 self.fileList.setItems(sorted, selecting: self.fileList.selectedURLs)
                 self.updateStatus()

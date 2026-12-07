@@ -62,3 +62,14 @@ final class FileAccessTests: XCTestCase {
         }
     }
 }
+
+final class FileItemURLTests: TemporaryDirectoryTestCase {
+    func testLoadedURLIsEqualToTheRequestedOne() throws {
+        for url in [try file("plain.txt"), try file("한글 이름 #1.txt"), try folder("sub folder"),
+                    root.appendingPathComponent("sub folder", isDirectory: true)] {
+            let item = try FileItem.load(url)
+            XCTAssertEqual(item.url, url.standardizedFileURL)
+            XCTAssertEqual(item.url.hashValue, url.standardizedFileURL.hashValue)
+        }
+    }
+}

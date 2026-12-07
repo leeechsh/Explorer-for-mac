@@ -46,7 +46,7 @@ public struct FileItem: Hashable, Identifiable, Sendable {
         let ext = url.pathExtension.lowercased()
         let type = values.contentType ?? UTType(filenameExtension: ext)
         return FileItem(
-            url: url, name: url.lastPathComponent, isDirectory: directory, isPackage: package,
+            url: uncached(url), name: url.lastPathComponent, isDirectory: directory, isPackage: package,
             isHidden: own.isHidden == true || url.lastPathComponent.hasPrefix("."),
             isSymlink: own.isSymbolicLink == true,
             size: directory ? nil : values.fileSize.map(Int64.init),
@@ -54,6 +54,14 @@ public struct FileItem: Hashable, Identifiable, Sendable {
             typeDescription: directory && !package ? CL("파일 폴더") : (type?.localizedDescription ?? CL("파일")),
             fileExtension: ext
         )
+    }
+}
+
+extension FileItem {
+    /// 같은 경로의 새 URL. resourceValues 로 읽은 값은 URL 객체에 캐시로 붙어 항목마다 약 0.75 KB 를 차지한다.
+    /// 필요한 값은 이미 FileItem 에 옮겼으니 캐시 없는 URL 을 들고 있는다 (2만 개 폴더에서 약 15 MB).
+    static func uncached(_ url: URL) -> URL {
+        URL(fileURLWithPath: url.path, isDirectory: url.hasDirectoryPath)
     }
 }
 
