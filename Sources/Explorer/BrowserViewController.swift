@@ -252,12 +252,30 @@ final class BrowserViewController: NSViewController {
         updateChrome()
     }
 
+    /// 처음 연 폴더를 다 읽었는가. 새 탭은 그때까지 이전 탭 화면을 남겨 빈 목록이 한 번 그려지며 깜박이지 않게 한다.
+    private(set) var hasLoadedContents = false
+    private var contentsWaiters: [() -> Void] = []
+
+    /// 처음 연 폴더를 다 읽으면 (이미 읽었으면 바로) 부른다.
+    func whenContentsLoaded(_ action: @escaping () -> Void) {
+        if hasLoadedContents { action() } else { contentsWaiters.append(action) }
+    }
+
+    private func contentsDidLoad() {
+        guard !hasLoadedContents else { return }
+        hasLoadedContents = true
+        let waiters = contentsWaiters
+        contentsWaiters = []
+        waiters.forEach { $0() }
+    }
+
     /// 창이 닫혀 tearDown 을 마쳤다. 닫힌 창에 질문을 띄우지 않는 데 쓴다 (R3).
     private(set) var isClosed = false
 
     /// 창이 닫힐 때 백그라운드 작업과 감시를 멈춘다.
     func tearDown() {
         isClosed = true
+        contentsWaiters = []
         // 화면을 만들지 않은 탭(풀어 놓은 탭)은 정리할 것이 없다. 여기서 화면 요소를 부르면 새로 만들어 버린다.
         guard isViewLoaded else { return }
         if let deniedObserver { NotificationCenter.default.removeObserver(deniedObserver) }
@@ -446,6 +464,7 @@ final class BrowserViewController: NSViewController {
             stopCloudStatus(clear: true)
             fileList.setItems([], selecting: [])
             updateStatus()
+            contentsDidLoad()
             return
         }
         // 다른 위치로 왔으면 새 목록을 읽기 전에 이전 목록과 선택을 비운다.
@@ -495,6 +514,7 @@ final class BrowserViewController: NSViewController {
                     self.fileList.showMessage(error.localizedDescription)
                 }
             }
+            self.contentsDidLoad()
         }
         watcher = DirectoryWatcher(url: url) { [weak self] in
             MainActor.assumeIsolated { self?.directoryDidChange() }

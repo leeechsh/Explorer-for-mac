@@ -35,16 +35,22 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         }
         cascadeIfNeeded(window)
         tabs.onLayout = { [weak self] in self?.positionTrafficLights() }
-        // AppKit 이 제목 표시줄을 다시 배치하면(창 표시, 외형 변경 등) 신호등이 제자리로 돌아간다. 그때마다 다시 옮긴다.
-        if let container = window.standardWindowButton(.closeButton)?.superview?.superview {
-            container.postsFrameChangedNotifications = true
+        // AppKit 이 제목 표시줄을 다시 배치하면(창 표시, 제목·대표 파일 변경, 외형 변경 등) 신호등이 제자리로
+        // 돌아간다. 다음 차례에 옮기면 제자리 모습이 한 번 그려져 깜박이므로, 틀이 바뀌는 그 자리에서 바로 옮긴다.
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+        let container = buttons.first?.superview?.superview
+        for view in buttons + [container].compactMap({ $0 }) {
+            view.postsFrameChangedNotifications = true
             NotificationCenter.default.addObserver(self, selector: #selector(titlebarFrameChanged(_:)),
-                                                   name: NSView.frameDidChangeNotification, object: container)
+                                                   name: NSView.frameDidChangeNotification, object: view)
         }
     }
 
+    private var isPositioningTrafficLights = false
+
     @objc private func titlebarFrameChanged(_ note: Notification) {
-        DispatchQueue.main.async { [weak self] in self?.positionTrafficLights() }
+        guard !isPositioningTrafficLights else { return }
+        positionTrafficLights()
     }
 
     override func showWindow(_ sender: Any?) {
@@ -76,9 +82,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     /// 신호등 버튼을 탭 줄 가운데 높이로 내린다. AppKit 이 제목 표시줄을 다시 배치하면 되돌아가므로
     /// 크기가 바뀔 때마다 다시 부른다.
     func positionTrafficLights() {
-        guard let window, !window.styleMask.contains(.fullScreen),
+        guard let window, !window.styleMask.contains(.fullScreen), !isPositioningTrafficLights,
               let close = window.standardWindowButton(.closeButton),
               let titlebar = close.superview, let container = titlebar.superview else { return }
+        // 여기서 바꾸는 틀도 알림을 보낸다. 그 알림으로 다시 들어오지 않게 막는다.
+        isPositioningTrafficLights = true
+        defer { isPositioningTrafficLights = false }
         let stripHeight = Theme.Metric.tabStripHeight
         let centerFromTop = TabStripView.tabCenterFromTop
         var containerFrame = container.frame
@@ -262,13 +271,40 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         showSelected(focus: true)
     }
 
+    /// 기다리던 새 탭 보이기를 취소할 때 올린다.
+    private var revealGeneration = 0
+
     private func showSelected(focus: Bool) {
         guard isViewLoaded else { return }
-        for subview in container.subviews { subview.removeFromSuperview() }
+        revealGeneration += 1
+        let outgoing = container.subviews
+        func removeOutgoing(keeping kept: NSView?) {
+            for subview in outgoing where subview !== kept {
+                subview.removeFromSuperview()
+                subview.alphaValue = 1
+            }
+        }
         reloadStrip()
         scheduleHibernation()
-        guard let browser = selectedBrowser else { return }
+        guard let browser = selectedBrowser else { removeOutgoing(keeping: nil); return }
         UI.pin(browser.view, to: container)
+        if !browser.hasLoadedContents, outgoing.contains(where: { $0 !== browser.view }), view.window != nil {
+            // 새 탭이나 풀어 놓았던 탭은 화면을 방금 만들어 목록이 비어 있다. 폴더를 다 읽을 때까지
+            // (길어도 0.25초) 이전 화면을 보여 주고 한 번에 바꾼다. 빈 목록과 탐색 창이 깜박이지 않는다.
+            browser.view.alphaValue = 0
+            let generation = revealGeneration
+            let reveal = { [weak self, weak browser] in
+                guard let self, let browser, generation == self.revealGeneration else { return }
+                self.revealGeneration += 1
+                browser.view.alphaValue = 1
+                removeOutgoing(keeping: browser.view)
+            }
+            browser.whenContentsLoaded(reveal)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: reveal)
+        } else {
+            browser.view.alphaValue = 1
+            removeOutgoing(keeping: browser.view)
+        }
         updateWindowTitle()
         guard focus, view.window != nil else { return }
         browser.restoreFocus()
@@ -346,8 +382,10 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
     /// 창 제목은 보이지 않지만 윈도우 메뉴, Mission Control, 손쉬운 사용에 쓰인다.
     private func updateWindowTitle() {
         guard let browser = selectedBrowser, let window = view.window else { return }
-        window.title = browser.windowTitle
-        window.representedURL = browser.isThisMac ? nil : browser.currentURL
+        // 바꿀 때마다 AppKit 이 제목 표시줄을 다시 배치하므로 달라졌을 때만 넣는다.
+        if window.title != browser.windowTitle { window.title = browser.windowTitle }
+        let represented = browser.isThisMac ? nil : browser.currentURL
+        if window.representedURL != represented { window.representedURL = represented }
     }
 
     func setFullScreen(_ fullScreen: Bool) {
