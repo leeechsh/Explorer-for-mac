@@ -524,7 +524,7 @@ final class BrowserViewController: NSViewController {
     // MARK: 클라우드 동기화 상태
 
     /// 클라우드 폴더에서만 "지금 다운로드"·"공간 확보"를 메뉴에 넣는다.
-    var showsCloudActions: Bool { fileList.showsCloudStatus && !isThisMac }
+    var showsCloudActions: Bool { fileList.showsStatusColumn && !isThisMac }
 
     /// 선택에 내려받을 것이 있는가. 상태를 아직 못 읽은 항목은 있다고 본다.
     var canDownloadSelection: Bool {
@@ -623,7 +623,7 @@ final class BrowserViewController: NSViewController {
             stopCloudStatus(clear: true)
             return
         }
-        fileList.showsCloudStatus = true
+        fileList.showsStatusColumn = true
         fileList.retainCloudStatuses(for: Set(rawItems.map(\.url)))
         loadCloudStatus(fileList.urlsVisibleFirst)
     }
@@ -666,7 +666,7 @@ final class BrowserViewController: NSViewController {
         if clear {
             requestedDownloads = [:]
             fileList.clearCloudStatuses()
-            fileList.showsCloudStatus = false
+            fileList.showsStatusColumn = false
         }
     }
 

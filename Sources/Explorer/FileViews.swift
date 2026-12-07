@@ -294,7 +294,6 @@ final class RenameEditor: NSObject, NSTextFieldDelegate {
 
     func begin() {
         field.stringValue = original
-        (field.superview as? NameCellView)?.isRenaming = true
         field.isEditable = true
         field.isSelectable = true
         field.drawsBackground = true
@@ -333,7 +332,6 @@ final class RenameEditor: NSObject, NSTextFieldDelegate {
         field.isEditable = false
         field.drawsBackground = false
         field.stringValue = original
-        (field.superview as? NameCellView)?.isRenaming = false
         onEnd?()
         guard commit, !text.isEmpty, text != original else { return }
         let newName = text + hiddenExtension
@@ -357,6 +355,9 @@ final class ThemedHeaderView: NSTableHeaderView {
 
 @MainActor
 final class ThemedHeaderCell: NSTableHeaderCell {
+    /// 정렬 표시(▲) 자리를 오른쪽에 남긴다. 정렬하지 않는 좁은 열은 끈다.
+    var reservesSortIndicator = true
+
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
         Theme.contentBackground.setFill()
         cellFrame.fill()
@@ -384,7 +385,8 @@ final class ThemedHeaderCell: NSTableHeaderCell {
         ]
         let titleRect = alignment == .right
             ? NSRect(x: cellFrame.minX + 24, y: cellFrame.midY - 8, width: cellFrame.width - 24 - Theme.Space.l, height: 16)
-            : NSRect(x: cellFrame.minX + 10, y: cellFrame.midY - 8, width: cellFrame.width - 34, height: 16)
+            : NSRect(x: cellFrame.minX + 10, y: cellFrame.midY - 8,
+                     width: cellFrame.width - (reservesSortIndicator ? 34 : 14), height: 16)
         (stringValue as NSString).draw(with: titleRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                                        attributes: attributes)
         guard let table = (controlView as? NSTableHeaderView)?.tableView,

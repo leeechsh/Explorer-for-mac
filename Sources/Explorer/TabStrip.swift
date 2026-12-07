@@ -25,6 +25,8 @@ final class TabStripView: NSView {
     private static let minSelectedTabWidth: CGFloat = 120
     private static let plusWidth: CGFloat = 36
     private static let arrowWidth: CGFloat = 28
+    /// 탭 줄(chrome) 위의 마우스 올림 면. 일반 hoverFill 은 이 바탕에서 너무 옅다.
+    private static let hoverFill = Theme.dynamic(light: NSColor(white: 0, alpha: 0.06), dark: NSColor(white: 1, alpha: 0.07))
 
     var tabs: [Tab] = [] { didSet { tabsChanged() } }
     var selectedIndex = 0 { didSet { layoutChanged() } }
@@ -252,9 +254,11 @@ final class TabStripView: NSView {
             NSGraphicsContext.restoreGraphicsState()
         } else {
             if hovered == .tab(index) || hovered == .close(index) || pressed == .tab(index) {
-                let fill = NSBezierPath(roundedRect: rect.insetBy(dx: 3, dy: 4).offsetBy(dx: 0, dy: -3),
-                                        xRadius: Theme.Radius.control, yRadius: Theme.Radius.control)
-                Theme.Surface.toolbar.withAlphaComponent(0.6).setFill()
+                // 마우스를 올린 탭: 아이콘·이름과 세로 중심이 같은 회색 둥근 면. 활성 탭(흰 면)과 헷갈리지 않게
+                // 바탕보다 한 단계 진한 중립색을 쓴다. 누르고 있으면 한 단계 더 진하다.
+                let pill = NSRect(x: rect.minX + 4, y: Self.tabCenterFromTop - 14, width: rect.width - 8, height: 28)
+                let fill = NSBezierPath(roundedRect: pill, xRadius: Theme.Radius.card, yRadius: Theme.Radius.card)
+                Self.hoverFill.setFill()
                 fill.fill()
             } else if index + 1 != selectedIndex, index + 1 < tabs.count,
                       hovered != .tab(index + 1), hovered != .close(index + 1) {

@@ -27,8 +27,8 @@ final class NavNode: NSObject {
         self.children = children
     }
 
-    /// 머리글, 내 Mac, 휴지통은 펼치지 않는다. 폴더 트리가 있는 항목만 펼친다.
-    var isExpandable: Bool { readsChildren }
+    /// 머리글과 휴지통은 펼치지 않는다. 내 Mac 은 볼륨을, 나머지는 폴더 트리를 펼친다.
+    var isExpandable: Bool { readsChildren || kind == .thisMac }
 
     /// 읽어 둔 하위 폴더. 아직 읽지 않았으면 빈 배열이다.
     var loadedChildren: [NavNode] { children ?? [] }
@@ -125,37 +125,48 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
 
     /// 맨 위 목록을 다시 만든다. 같은 항목은 읽어 둔 하위 폴더와 펼침 상태를 이어받는다.
     private func rebuild() {
+        // 맨 위 항목과 내 Mac 아래 볼륨은 새로 만들므로 identity 로, 그 아래 폴더는 같은 객체로 펼침을 되살린다.
+        let isFirstBuild = roots.isEmpty
         var previous: [String: NavNode] = [:]
-        var expandedRoots = Set<String>()
+        var expandedIdentities = Set<String>()
         var expanded = Set<ObjectIdentifier>()
-        for node in roots { previous[node.identity] = node }
+        for node in roots {
+            previous[node.identity] = node
+            if node.kind == .thisMac { for volume in node.loadedChildren { previous[volume.identity] = volume } }
+        }
         for row in 0..<outline.numberOfRows {
             guard let node = outline.item(atRow: row) as? NavNode, outline.isItemExpanded(node) else { continue }
-            if outline.level(forRow: row) == 0 { expandedRoots.insert(node.identity) } else { expanded.insert(ObjectIdentifier(node)) }
+            if previous[node.identity] === node { expandedIdentities.insert(node.identity) } else { expanded.insert(ObjectIdentifier(node)) }
         }
         var nodes = [NavNode(.home, title: L("홈"), url: Location.home), quickAccess]
         nodes += AppState.shared.pins.folders.map {
             NavNode(.pinned, title: FileManager.default.displayName(atPath: $0.path), url: $0)
         }
         nodes.append(locations)
-        nodes.append(NavNode(.thisMac, title: L("내 Mac"), url: Location.thisMac))
-        nodes += VolumeLister.volumes().map { NavNode(.volume, title: $0.name, url: $0.url, volume: $0) }
+        // 볼륨은 Finder 의 컴퓨터처럼 내 Mac 아래 한 단계 들여 놓는다. 처음에는 펼쳐 둔다.
+        let thisMac = NavNode(.thisMac, title: L("내 Mac"), url: Location.thisMac)
+        thisMac.children = VolumeLister.volumes().map { NavNode(.volume, title: $0.name, url: $0.url, volume: $0) }
+        if isFirstBuild { expandedIdentities.insert(thisMac.identity) }
+        nodes.append(thisMac)
         nodes += CloudDriveLister.drives().map { drive in
             let node = NavNode(.cloud, title: drive.name, url: drive.url)
             node.isICloud = drive.isICloud
             return node
         }
         if let trash = Location.trash { nodes.append(NavNode(.trash, title: L("휴지통"), url: trash)) }
-        for node in nodes where node.readsChildren {
+        for node in nodes + thisMac.loadedChildren where node.readsChildren {
             node.children = previous[node.identity]?.children
         }
         roots = nodes
         outline.reloadData()
         func restore(_ node: NavNode) {
             outline.expandItem(node)
-            for child in node.loadedChildren where expanded.contains(ObjectIdentifier(child)) { restore(child) }
+            for child in node.loadedChildren
+            where expanded.contains(ObjectIdentifier(child)) || expandedIdentities.contains(child.identity) {
+                if !child.loadedChildren.isEmpty { restore(child) }
+            }
         }
-        for node in roots where expandedRoots.contains(node.identity) && !node.loadedChildren.isEmpty { restore(node) }
+        for node in roots where expandedIdentities.contains(node.identity) && !node.loadedChildren.isEmpty { restore(node) }
         outline.sizeLastColumnToFit()
         if let selectedURL { select(url: selectedURL) }
     }

@@ -33,8 +33,20 @@ final class FileListController: NSObject {
     var showsFolderColumn = false {
         didSet { tableView.tableColumns.first { $0.identifier == Column.folder }?.isHidden = !showsFolderColumn }
     }
-    /// 클라우드 드라이브 폴더에서만 켠다. 상태 기호는 이름 바로 뒤에 붙는다 (따로 열을 두면 이름과 너무 멀다).
-    var showsCloudStatus = false
+    /// 클라우드 드라이브 폴더에서만 보인다.
+    var showsStatusColumn = false {
+        didSet {
+            guard showsStatusColumn != oldValue,
+                  let index = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.status }) else { return }
+            // A layout saved before this column existed restores it last, off to the right of Size.
+            if showsStatusColumn, let size = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.size }),
+               index > size, let name = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.name }) {
+                tableView.moveColumn(index, toColumn: name + 1)
+            }
+            tableView.tableColumns.first { $0.identifier == Column.status }?.isHidden = !showsStatusColumn
+            fitNameColumn()
+        }
+    }
     /// 동기화 상태. FileItem 과 따로 두어 상태가 바뀌어도 정렬·선택을 건드리지 않고 셀만 다시 칠한다.
     private(set) var cloudStatuses: [URL: CloudStatus] = [:]
 
@@ -49,6 +61,7 @@ final class FileListController: NSObject {
         static let type = NSUserInterfaceItemIdentifier("type")
         static let size = NSUserInterfaceItemIdentifier("size")
         static let folder = NSUserInterfaceItemIdentifier("folder")
+        static let status = NSUserInterfaceItemIdentifier("cloudStatus")
     }
 
     var activeView: NSView { mode == .details ? tableView : collectionView }
@@ -94,16 +107,26 @@ final class FileListController: NSObject {
         tableView.setAccessibilityLabel(L("파일 목록"))
 
         addColumn(Column.name, L("이름"), width: 320, sortKey: .name)
+        addColumn(Column.status, L("상태"), width: Self.statusWidth, sortKey: nil)
+        if let status = tableView.tableColumns.last {
+            // 기호 하나(공유면 둘)만 들어가는 좁은 고정 폭. 머리글에 정렬 표시 자리를 두지 않는다.
+            status.minWidth = Self.statusWidth
+            status.maxWidth = Self.statusWidth
+            status.resizingMask = []
+            (status.headerCell as? ThemedHeaderCell)?.reservesSortIndicator = false
+        }
         addColumn(Column.date, L("수정한 날짜"), width: 160, sortKey: .dateModified)
         addColumn(Column.type, L("유형"), width: 150, sortKey: .type)
         addColumn(Column.size, L("크기"), width: 100, sortKey: .size)
         addColumn(Column.folder, L("폴더"), width: 300, sortKey: nil)
         // By identifier: a restored layout can put any column last.
-        for hidden in [Column.folder] {
+        for hidden in [Column.folder, Column.status] {
             tableView.tableColumns.first { $0.identifier == hidden }?.isHidden = true
         }
         tableView.autosaveName = "ExplorerDetailsColumns"
         tableView.autosaveTableColumns = true
+        // 예전에 76 으로 저장된 폭을 되돌린다.
+        tableView.tableColumns.first { $0.identifier == Column.status }?.width = Self.statusWidth
 
         tableView.registerForDraggedTypes([.fileURL])
         tableView.setDraggingSourceOperationMask(.every, forLocal: true)
@@ -128,15 +151,29 @@ final class FileListController: NSObject {
     private var isFittingNameColumn = false
 
     /// 이름 열 폭 = 보이는 폭 - 다른 열 폭. 이름 열을 직접 넓히면 그대로 두고 가로 스크롤한다.
+    static let statusWidth: CGFloat = 58
+
     private func fitNameColumn() {
         guard !isFittingNameColumn, let name = tableView.tableColumns.first(where: { $0.identifier == Column.name })
         else { return }
         let others = tableView.tableColumns.filter { !$0.isHidden && $0 !== name }.reduce(0) { $0 + $1.width }
-        let width = max(200, (tableScroll.contentView.bounds.width - others).rounded(.down))
+        var width = max(200, (tableScroll.contentView.bounds.width - others).rounded(.down))
+        // 상태 열이 있으면 이름 열을 가장 긴 이름에 맞춰 줄여 상태 기호가 이름 가까이 오게 한다.
+        // 남는 폭은 Windows 탐색기처럼 오른쪽 빈 곳으로 둔다.
+        if showsStatusColumn { width = min(width, max(240, nameContentWidth)) }
         guard abs(name.width - width) >= 1 else { return }
         isFittingNameColumn = true
         name.width = width
         isFittingNameColumn = false
+    }
+
+    /// 이름 열에 보이는 내용의 폭: 앞 여백 12, 아이콘 16, 간격 8, 이름, 뒤 여백 20. 항목이 많으면 앞쪽 2000개만 잰다.
+    private var nameContentWidth: CGFloat {
+        let font = NSFont.systemFont(ofSize: Theme.Font.body)
+        let widest = items.prefix(2000).reduce(CGFloat(0)) { widest, item in
+            max(widest, (displayName(item) as NSString).size(withAttributes: [.font: font]).width)
+        }
+        return (12 + 16 + 8 + widest + 20).rounded(.up)
     }
 
     @objc private func clipFrameChanged(_ note: Notification) { fitNameColumn() }
@@ -222,6 +259,7 @@ final class FileListController: NSObject {
         suppressSelectionCallback = true
         // 보이는 보기만 다시 그린다. 숨은 보기는 보기를 바꿀 때 채우고 선택도 그때 옮긴다 (M8).
         if mode == .details { tableView.reloadData() } else { collectionView.reloadData() }
+        if showsStatusColumn { fitNameColumn() }
         suppressSelectionCallback = false
         select(urls, scroll: false)
     }
@@ -345,10 +383,10 @@ final class FileListController: NSObject {
 
     /// 보이는 셀만 고친다. 선택과 스크롤은 그대로다. urls 가 nil 이면 보이는 셀 모두.
     private func refreshCloudStatusCells(_ urls: Set<URL>?) {
-        if let column = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.name }) {
+        if let column = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.status }) {
             tableView.enumerateAvailableRowViews { rowView, row in
                 guard row < self.items.count, urls?.contains(self.items[row].url) ?? true else { return }
-                (rowView.view(atColumn: column) as? NameCellView)?.statusBadge.configure(self.cloudStatuses[self.items[row].url])
+                (rowView.view(atColumn: column) as? CloudStatusCellView)?.configure(self.cloudStatuses[self.items[row].url])
             }
         }
         for indexPath in collectionView.indexPathsForVisibleItems() where indexPath.item < items.count {
@@ -444,13 +482,22 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
         guard let column = tableColumn, row < items.count else { return nil }
         let item = items[row]
         let id = column.identifier
+        if id == Column.status {
+            let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? CloudStatusCellView) ?? {
+                let cell = CloudStatusCellView()
+                cell.identifier = id
+                return cell
+            }()
+            cell.configure(cloudStatuses[item.url])
+            cell.alphaValue = itemAlpha(item)
+            return cell
+        }
         let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? NSTableCellView) ?? makeCell(id)
         guard let text = cell.textField else { return cell }
         switch id {
         case Column.name:
             text.stringValue = displayName(item)
             cell.imageView?.image = IconCache.shared.icon(for: item.url)
-            (cell as? NameCellView)?.statusBadge.configure(showsCloudStatus ? cloudStatuses[item.url] : nil)
         case Column.date:
             text.stringValue = Formats.dateString(item.dateModified)
         case Column.type:
@@ -468,7 +515,7 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
     }
 
     private func makeCell(_ id: NSUserInterfaceItemIdentifier) -> NSTableCellView {
-        let cell = id == Column.name ? NameCellView() : NSTableCellView()
+        let cell = NSTableCellView()
         cell.identifier = id
         let text = NSTextField(labelWithString: "")
         text.translatesAutoresizingMaskIntoConstraints = false
@@ -498,25 +545,8 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
             text.textColor = Theme.secondaryText
         }
         if id == Column.size { text.alignment = .right }
-        if let nameCell = cell as? NameCellView {
-            // 이름은 글자 폭만큼만 차지하고 상태 기호가 바로 뒤에 붙는다. 자리가 모자라면 이름이 먼저 줄어든다.
-            let badge = nameCell.statusBadge
-            cell.addSubview(badge)
-            text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            text.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-            NSLayoutConstraint.activate([
-                text.leadingAnchor.constraint(equalTo: leading, constant: 8),
-                text.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-                badge.leadingAnchor.constraint(equalTo: text.trailingAnchor, constant: 6),
-                badge.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-                badge.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -6),
-            ])
-            nameCell.fillConstraint = text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -6)
-            nameCell.fillConstraint?.priority = .defaultHigh + 1
-            return cell
-        }
         NSLayoutConstraint.activate([
-            text.leadingAnchor.constraint(equalTo: leading, constant: 10),
+            text.leadingAnchor.constraint(equalTo: leading, constant: id == Column.name ? 8 : 10),
             text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: id == Column.size ? -Theme.Space.l : -4),
             text.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
         ])
