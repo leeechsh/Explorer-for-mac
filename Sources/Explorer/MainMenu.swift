@@ -192,18 +192,14 @@ enum MainMenu {
     }
 }
 
-/// 도움말 메뉴가 여는 GitHub 페이지. 도움말은 앱 언어에 맞는 README 를 연다.
+/// 도움말 메뉴가 여는 GitHub 페이지. 도움말은 앱 언어에 맞는 README 를 연다. README 는 영어와 중국어 간체만 둔다.
 @MainActor
 final class ProjectLinks: NSObject {
     static let shared = ProjectLinks()
-    private static let repository = "https://github.com/vp-k/explorer-for-mac"
+    private static let repository = "https://github.com/leeechsh/Explorer-for-mac"
 
     private static var readme: String {
-        switch AppLanguage.code {
-        case "en": return "README.md"
-        case "zh-Hans": return "README.zh-CN.md"
-        case let code: return "README.\(code).md"
-        }
+        AppLanguage.code == "zh-Hans" ? "README.zh-CN.md" : "README.md"
     }
 
     @objc func openHelp(_ sender: Any?) { open("\(Self.repository)/blob/main/\(Self.readme)") }

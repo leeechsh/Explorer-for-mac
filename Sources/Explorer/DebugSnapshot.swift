@@ -32,9 +32,11 @@ enum DebugSnapshot {
             step += 1
             capture(window, folder.appendingPathComponent(String(format: "%02d-%@.png", step, name)))
         }
+        // 표본 폴더의 파일 형식이 바뀌어도 되도록 확장자 없이 이름을 맞춘다.
         func select(_ names: [String]) {
+            let stems = Set(names.map { ($0 as NSString).deletingPathExtension })
             let indexes = IndexSet(browser.fileList.items.enumerated()
-                .filter { names.contains($0.element.name) }.map(\.offset))
+                .filter { stems.contains(($0.element.name as NSString).deletingPathExtension) }.map(\.offset))
             browser.fileList.select(indexes: indexes)
         }
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+**English** · [简体中文](README.zh-CN.md)
 
 <img src="docs/images/icon.png" width="128" alt="Explorer for Mac icon">
 
@@ -8,33 +8,33 @@
 
 **The Windows 11 File Explorer you already know, rebuilt natively for macOS.**
 
-Enter opens. F2 renames. Cut and paste just works. Type a path into the address bar.<br>
-All of it in a clean, native Mac window.
+Enter opens. F2 renames. Cut and paste just works. Type a path into the address bar.
 
-[![Latest release](https://img.shields.io/github/v/release/vp-k/explorer-for-mac?label=release&color=2f6fde)](https://github.com/vp-k/explorer-for-mac/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/leeechsh/Explorer-for-mac?label=release&color=2f6fde)](https://github.com/leeechsh/Explorer-for-mac/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/leeechsh/Explorer-for-mac/release.yml?label=build)](https://github.com/leeechsh/Explorer-for-mac/actions/workflows/release.yml)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple)](#requirements)
-[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://swift.org)
-[![Notarized](https://img.shields.io/badge/Apple-notarized-34c759)](#installation)
+[![Apple silicon and Intel](https://img.shields.io/badge/arm64%20%7C%20x86__64-supported-555)](#installation)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[**Download**](https://github.com/vp-k/explorer-for-mac/releases/latest) ·
+[**Download**](https://github.com/leeechsh/Explorer-for-mac/releases/latest) ·
 [Features](#features) ·
+[Installation](#installation) ·
 [Shortcuts](#keyboard-shortcuts) ·
 [Build from source](#build-from-source)
 
 <br>
 
-<img src="docs/images/demo-en.gif" width="820" alt="Demo: Enter opens, F2 renames, cut and paste, typing a path, This Mac, tabs">
+<img src="docs/images/details-light.png" width="820" alt="Explorer for Mac showing a folder in Details view">
 
 </div>
 
 ## Why Explorer for Mac?
 
 Switching from Windows means relearning how to manage files.
-Finder renames when you press Return, has no real cut and paste, ignores Backspace, and hides the path.
+Finder renames when you press Return, has no real cut and paste, ignores Backspace and hides the path.
 
 Explorer for Mac keeps your Windows habits in a native Mac app.
-It is not a port and not a web wrapper. It is written in Swift with AppKit, starts instantly and follows your system theme and language.
+It is written in Swift with AppKit, starts instantly, and follows your system theme and language.
 
 | You want to… | Explorer for Mac | Finder |
 |---|---|---|
@@ -42,12 +42,10 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 | Rename | <kbd>F2</kbd> | <kbd>Return</kbd> |
 | Cut and paste | <kbd>⌘</kbd> <kbd>X</kbd>, then <kbd>⌘</kbd> <kbd>V</kbd> | Copy, then <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>V</kbd> only |
 | Go back | <kbd>Backspace</kbd> | <kbd>⌘</kbd> <kbd>[</kbd> |
-| Go up one level | <kbd>⌥</kbd> <kbd>↑</kbd> | <kbd>⌘</kbd> <kbd>↑</kbd> |
 | Type a path | <kbd>⌘</kbd> <kbd>L</kbd>, <kbd>⌥</kbd> <kbd>D</kbd> or <kbd>F4</kbd>, right in the address bar | A separate Go to Folder dialog |
 | See folders first | Always, with natural number sorting | Needs a setting |
 | Create a text file | New ▸ Text Document | Not available |
 | Copy a file's path | Right-click ▸ Copy as path | Hold <kbd>⌥</kbd> and right-click |
-| Paste into the same folder | `Report - Copy.txt` | `Report copy.txt` |
 | Copy a folder over another | Merges the contents, as on Windows | Replaces the whole folder |
 
 > [!TIP]
@@ -56,12 +54,11 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 ## Features
 
 ### Navigation
-- **Breadcrumb address bar.** Click a part of the path to jump there, or the `›` next to it to pick a subfolder.
-- **Type any path.** Accepts `~`, Windows-style backslashes and `%USERPROFILE%`.
-- **Tabs.** Open folders in new tabs, drag to reorder and switch with <kbd>Ctrl</kbd> <kbd>Tab</kbd>.
-- **Navigation pane** with Home, Quick access, This Mac with drive usage, and Trash.
-- **Quick access.** Pin a folder by dragging it in, from the right-click menu, or pin the folder you are in. Drag pinned folders to reorder them.
-- **This Mac view.** Standard folders and every drive with its free space, like This PC on Windows.
+- **Breadcrumb address bar.** Click a part of the path to jump there, or the `›` next to it to pick a subfolder. Type any path, including `~`, Windows-style backslashes and `%USERPROFILE%`.
+- **Tabs and windows.** Open folders in new tabs, drag to reorder, switch with <kbd>Ctrl</kbd> <kbd>Tab</kbd>. Open more windows from the menu or the Dock.
+- **Navigation pane** with Home, Quick access, and Locations: This Mac with its drives, cloud drives and Trash.
+- **Quick access.** Pin a folder by dragging it in or from the right-click menu, and drag pinned folders to reorder them.
+- **This Mac view.** Standard folders and every drive with its free space, like This PC on Windows. External and network drives can be ejected from the pane.
 
 ### Files
 - **Cut, copy and paste** between folders, tabs and windows. Cut items stay dimmed until pasted.
@@ -72,9 +69,15 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 - **ZIP.** Compress to ZIP and Extract All. Non-English file names are marked as UTF-8.
 - **Search** the current folder and below, with wildcards like `*.pdf`.
 
+### Cloud drives
+- iCloud Drive, OneDrive, Google Drive, Dropbox and other File Provider drives appear under Locations.
+- A **Status** column shows whether each item is online-only, on this Mac, syncing or in error, as in Windows.
+- Right-click to **Download** an item or **Free Up Space** on this Mac.
+
 ### Views
 - **Details, List, Medium icons and Large icons**, switchable with <kbd>⌘</kbd> <kbd>1</kbd> to <kbd>⌘</kbd> <kbd>4</kbd>.
 - **Sort** by name, date modified, type, size or date created. Folders always come first.
+- Sizes in readable units: `512 B`, `12.3 MB`, `1.24 GB`.
 - **Preview pane** for images, text and anything Quick Look can show.
 - **Properties window** with size, contents, dates and location.
 - Toggles for **hidden items** and **file name extensions**.
@@ -82,8 +85,8 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 ### A real Mac app
 - Light, dark or system theme.
 - English, Korean, Japanese, Simplified Chinese, Spanish, German and French, following your system language.
-- Universal binary for Apple silicon and Intel.
-- Signed with a Developer ID and notarized by Apple.
+- Separate native builds for Apple silicon and Intel.
+- Light on memory: tabs you are not looking at release their memory and come back as you left them.
 - Tells you when a new version is out. No telemetry, no account.
 
 ## Screenshots
@@ -91,39 +94,48 @@ It is not a port and not a web wrapper. It is written in Swift with AppKit, star
 <table>
   <tr>
     <td width="50%"><img src="docs/images/this-mac.png" alt="This Mac view with folders and drives"></td>
-    <td width="50%"><img src="docs/images/icons-dark.png" alt="Large icons view in dark mode"></td>
+    <td width="50%"><img src="docs/images/icons-dark.png" alt="Large icons view in dark mode with two tabs"></td>
   </tr>
   <tr>
     <td align="center"><b>This Mac</b> with standard folders and drive usage</td>
-    <td align="center"><b>Large icons</b> in dark mode</td>
+    <td align="center"><b>Large icons</b> and tabs in dark mode</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/tabs.png" alt="Many tabs open with scroll arrows"></td>
-    <td width="50%"><img src="docs/images/korean-dark.png" alt="Korean interface in dark mode"></td>
+    <td width="50%"><img src="docs/images/cut-paste.png" alt="Three files cut and dimmed until pasted"></td>
+    <td width="50%"><img src="docs/images/type-a-path.png" alt="Typing a path into the address bar"></td>
   </tr>
   <tr>
-    <td align="center"><b>Tabs</b> that scroll when you open many</td>
-    <td align="center"><b>Korean</b> interface, following the system language</td>
+    <td align="center"><b>Cut and paste</b>: cut items stay dimmed</td>
+    <td align="center"><b>Type a path</b> right in the address bar</td>
   </tr>
 </table>
 
 ## Installation
 
-With [Homebrew](https://brew.sh):
+1. Open the [latest release](https://github.com/leeechsh/Explorer-for-mac/releases/latest) and download the file for your Mac:
 
-```sh
-brew install --cask vp-k/tap/explorer-for-mac
-```
+   | Your Mac | Download |
+   |---|---|
+   | Apple silicon (M1 or later) | `Explorer-x.y.z-arm64.zip` |
+   | Intel | `Explorer-x.y.z-x86_64.zip` |
 
-Update later with `brew upgrade --cask explorer-for-mac`.
-
-Or install it manually:
-
-1. Download `Explorer-x.y.z.zip` from the [latest release](https://github.com/vp-k/explorer-for-mac/releases/latest).
+   Not sure? Choose **Apple menu ▸ About This Mac**. "Chip: Apple M…" means Apple silicon, "Processor: Intel…" means Intel.
 2. Unzip it and drag **Explorer.app** into your **Applications** folder.
 3. Open it.
 
-The app is notarized by Apple, so it opens without security warnings.
+### First launch
+
+Release builds are not notarized by Apple, so macOS blocks them the first time with a message that it cannot verify the app.
+Allow it once in either of these ways:
+
+- Open **System Settings ▸ Privacy & Security**, scroll down and click **Open Anyway** next to Explorer.
+- Or run this in Terminal:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/Explorer.app
+  ```
+
+After that it opens normally. Each release lists SHA-256 checksums for its files so you can check the download.
 
 ### Requirements
 
@@ -134,7 +146,7 @@ The app is notarized by Apple, so it opens without security warnings.
 
 macOS may ask for access the first time you open folders such as Desktop, Documents or Downloads.
 Click **Allow** so Explorer can list them.
-To browse everything without prompts, turn Explorer on in **System Settings ▸ Privacy & Security ▸ Full Disk Access**.
+To browse everything without prompts, including the Trash, turn Explorer on in **System Settings ▸ Privacy & Security ▸ Full Disk Access**.
 
 ## Keyboard shortcuts
 
@@ -154,7 +166,7 @@ To browse everything without prompts, turn Explorer on in **System Settings ▸ 
 
 </details>
 
-<details open>
+<details>
 <summary><b>Files</b></summary>
 
 | Action | Shortcut |
@@ -171,9 +183,11 @@ To browse everything without prompts, turn Explorer on in **System Settings ▸ 
 | Properties | <kbd>⌘</kbd> <kbd>I</kbd> |
 | Select all | <kbd>⌘</kbd> <kbd>A</kbd> |
 
+`Delete` here means the forward delete key, <kbd>Fn</kbd> <kbd>Backspace</kbd> on a MacBook.
+
 </details>
 
-<details open>
+<details>
 <summary><b>Windows, tabs and views</b></summary>
 
 | Action | Shortcut |
@@ -187,8 +201,6 @@ To browse everything without prompts, turn Explorer on in **System Settings ▸ 
 
 </details>
 
-`Delete` here means the forward delete key, <kbd>Fn</kbd> <kbd>Backspace</kbd> on a MacBook.
-
 ## FAQ
 
 <details>
@@ -196,7 +208,7 @@ To browse everything without prompts, turn Explorer on in **System Settings ▸ 
 
 No. Finder keeps running because macOS uses it for the desktop.
 Explorer is a separate app you use instead of Finder windows.
-Choose **Reveal in Finder** in the right-click menu whenever you need Finder.
+Choose **Show in Finder** in the right-click menu whenever you need Finder.
 </details>
 
 <details>
@@ -210,18 +222,17 @@ open -a Explorer ~/Projects
 </details>
 
 <details>
-<summary><b>Which languages are supported?</b></summary>
+<summary><b>Why is there a separate download for Apple silicon and Intel?</b></summary>
 
-The app itself is in English, Korean, Japanese, Simplified Chinese, Spanish, German and French. It follows your system language and falls back to English.
-This README is available in the same seven languages.
-Translations live in `Resources/*.lproj`, and new languages are welcome.
+Each file contains only the code your Mac runs, so the download is about half the size of a universal app.
+If you build from source, `scripts/build-app.sh` still makes one universal app for both.
 </details>
 
 <details>
 <summary><b>Does it collect any data?</b></summary>
 
 No. The app has no analytics.
-Its only network request is a daily check of the latest version on GitHub, which sends nothing but the app version.
+Its only network request is a daily check of the latest release on GitHub, which sends nothing but the app version.
 Turn it off with **Explorer ▸ Check for Updates Automatically**.
 </details>
 
@@ -230,41 +241,47 @@ Turn it off with **Explorer ▸ Check for Updates Automatically**.
 Requires Xcode 16 or later with the Swift 6 toolchain.
 
 ```sh
-git clone https://github.com/vp-k/explorer-for-mac.git
-cd explorer-for-mac
+git clone https://github.com/leeechsh/Explorer-for-mac.git
+cd Explorer-for-mac
 scripts/build-app.sh
 open build/Explorer.app
 ```
 
 | Command | What it does |
 |---|---|
-| `scripts/build-app.sh` | Universal release build, ad-hoc signed |
+| `scripts/build-app.sh` | Universal release build (Apple silicon and Intel) |
+| `ARCHS=arm64 scripts/build-app.sh` | Release build for one architecture (`arm64` or `x86_64`) |
 | `CONFIG=debug scripts/build-app.sh` | Faster debug build for this Mac only |
 | `swift test` | Runs the core unit tests |
 | `python3 scripts/check-strings.py` | Finds missing or mismatched translations |
-| `scripts/package.sh` | Builds and zips a release |
+| `scripts/make-signing-cert.sh` | Creates a local signing certificate so privacy permissions survive rebuilds |
+| `scripts/make-icon.sh` | Redraws the app icon from `scripts/make-icon.swift` |
 
-To sign and notarize with your own Apple developer account:
+### Releases
 
-```sh
-SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
-NOTARY_PROFILE=your-notarytool-profile \
-scripts/package.sh
-```
+Releases are built by [GitHub Actions](.github/workflows/release.yml).
+
+1. Set the new version in `Resources/Info.plist` (`CFBundleShortVersionString` and `CFBundleVersion`) and commit it.
+2. Tag the commit and push the tag:
+
+   ```sh
+   git tag v1.4.0
+   git push origin v1.4.0
+   ```
+
+The workflow runs the tests, builds `Explorer-<version>-arm64.zip` and `Explorer-<version>-x86_64.zip`, and publishes them with checksums as a GitHub release.
+Running the workflow by hand from the Actions tab builds both files without publishing anything.
 
 ### Project structure
 
 ```
 Sources/
-  ExplorerCore/   File operations, sorting, history, path parsing, search, folder watching
+  ExplorerCore/   File operations, sorting, history, path parsing, search, cloud status
   Explorer/       AppKit user interface, built in code without storyboards
 Tests/
   ExplorerCoreTests/
-Resources/
-  en.lproj/       English strings
-  ko.lproj/       Korean strings (Korean source text is the key)
-  ja, zh-Hans, es, de, fr.lproj/   Japanese, Simplified Chinese, Spanish, German and French strings
-scripts/          Build, packaging and translation checks
+Resources/        Info.plist, app icon and *.lproj strings (Korean source text is the key)
+scripts/          Build, packaging, icon and translation checks
 ```
 
 The core module depends only on Foundation and is covered by unit tests.
@@ -273,14 +290,16 @@ The app has no third-party dependencies.
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome.
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-Questions and ideas are welcome in [Discussions](https://github.com/vp-k/explorer-for-mac/discussions).
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and open an [issue](https://github.com/leeechsh/Explorer-for-mac/issues/new/choose) for bugs.
 
-If Explorer saves you some keystrokes, a ⭐ on GitHub helps other people coming from Windows find it.
+## Credits
+
+Explorer for Mac started from [vp-k/explorer-for-mac](https://github.com/vp-k/explorer-for-mac) by vp, released under the MIT License.
+This repository continues it independently with its own releases.
 
 ## License
 
-Explorer for Mac is released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE).
 
 Windows and File Explorer are trademarks of Microsoft Corporation.
 This project is not affiliated with or endorsed by Microsoft or Apple.

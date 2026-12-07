@@ -4,7 +4,7 @@ Thanks for helping improve Explorer for Mac.
 
 ## Reporting bugs
 
-Open an [issue](https://github.com/vp-k/explorer-for-mac/issues/new/choose) and include:
+Open an [issue](https://github.com/leeechsh/Explorer-for-mac/issues/new/choose) and include:
 
 - macOS version and chip (Apple silicon or Intel)
 - App version, from **Explorer ▸ About Explorer**
@@ -47,7 +47,7 @@ User-facing strings use the Korean source text as the key.
 To add a new language, create `Resources/<code>.lproj` with translated copies of the English files,
 and add the code to `CFBundleLocalizations` in `Resources/Info.plist`.
 
-README translations are only added for languages the app itself supports, so readers get the language they were promised.
+The README is kept in English (`README.md`) and Simplified Chinese (`README.zh-CN.md`). Update both when you change one.
 
 ## License
 

@@ -18,10 +18,10 @@ final class UpdateCheckTests: XCTestCase {
     }
 
     func testParsesLatestRelease() throws {
-        let json = #"{"tag_name":"v1.3.0","html_url":"https://github.com/vp-k/explorer-for-mac/releases/tag/v1.3.0","draft":false,"prerelease":false}"#
+        let json = #"{"tag_name":"v1.3.0","html_url":"https://github.com/leeechsh/Explorer-for-mac/releases/tag/v1.3.0","draft":false,"prerelease":false}"#
         let release = try XCTUnwrap(UpdateCheck.parse(Data(json.utf8)))
         XCTAssertEqual(release.version, "1.3.0")
-        XCTAssertEqual(release.pageURL.absoluteString, "https://github.com/vp-k/explorer-for-mac/releases/tag/v1.3.0")
+        XCTAssertEqual(release.pageURL.absoluteString, "https://github.com/leeechsh/Explorer-for-mac/releases/tag/v1.3.0")
     }
 
     func testIgnoresDraftsPrereleasesAndGarbage() {

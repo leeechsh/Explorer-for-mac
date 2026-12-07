@@ -2,7 +2,7 @@ import Foundation
 
 /// 새 버전 확인. 네트워크 요청은 GitHub 최신 릴리스 API 한 곳뿐이고, 보내는 정보는 앱 이름과 버전이 든 User-Agent 뿐이다.
 public enum UpdateCheck {
-    public static let latestReleaseURL = URL(string: "https://api.github.com/repos/vp-k/explorer-for-mac/releases/latest")!
+    public static let latestReleaseURL = URL(string: "https://api.github.com/repos/leeechsh/Explorer-for-mac/releases/latest")!
     /// 자동 확인 간격.
     public static let interval: TimeInterval = 24 * 60 * 60
 
