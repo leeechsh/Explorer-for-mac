@@ -41,6 +41,11 @@ extension BrowserViewController {
         }
         add(menu, L("삭제"), #selector(moveToTrash(_:)), symbol: "trash")
         menu.addItem(.separator())
+        if showsCloudActions {
+            add(menu, L("지금 다운로드"), #selector(downloadCloudItems(_:)), symbol: "icloud.and.arrow.down")
+            add(menu, L("공간 확보"), #selector(freeUpCloudSpace(_:)), symbol: "icloud.slash")
+            menu.addItem(.separator())
+        }
         add(menu, L("ZIP 파일로 압축"), #selector(compressSelection(_:)), symbol: "doc.zipper")
         if let single, single.fileExtension == "zip" {
             add(menu, L("압축 풀기"), #selector(extractSelection(_:)), symbol: "arrow.up.bin")

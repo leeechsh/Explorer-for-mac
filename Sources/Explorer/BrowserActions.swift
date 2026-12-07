@@ -491,6 +491,8 @@ extension BrowserViewController: NSMenuItemValidation {
         case #selector(copyPath(_:)), #selector(revealInFinder(_:)), #selector(showProperties(_:)):
             return !isThisMac || hasSelection
         case #selector(renameSelection(_:)): return selected.count == 1 && !isThisMac
+        case #selector(downloadCloudItems(_:)): return canDownloadSelection
+        case #selector(freeUpCloudSpace(_:)): return canFreeUpSelection
         case #selector(paste(_:)), #selector(pasteMove(_:)): return ClipboardBridge.canPaste && !isThisMac
         case #selector(newFolder(_:)), #selector(newTextFile(_:)),
              #selector(invertSelection(_:)), #selector(focusSearch(_:)):

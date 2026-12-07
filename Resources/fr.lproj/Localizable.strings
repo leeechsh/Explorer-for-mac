@@ -237,3 +237,7 @@
 "이 파일은 온라인에서만 사용할 수 있습니다." = "Ce fichier n’est disponible qu’en ligne.";
 "다운로드하여 미리 보기" = "Télécharger et prévisualiser";
 "일부 항목은 온라인에서만 사용 가능" = "Certains éléments ne sont disponibles qu’en ligne";
+"지금 다운로드" = "Télécharger maintenant";
+"공간 확보" = "Libérer de l’espace";
+"일부 항목을 다운로드하지 못했습니다." = "Certains éléments n’ont pas pu être téléchargés.";
+"일부 항목의 공간을 확보하지 못했습니다." = "Impossible de libérer l’espace de certains éléments.";

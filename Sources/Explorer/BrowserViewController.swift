@@ -34,6 +34,9 @@ final class BrowserViewController: NSViewController {
     private var loadGeneration = 0
     private let cloudLoader = CloudStatusLoader()
     private var cloudPollTimer: Timer?
+    /// "지금 다운로드"를 요청한 항목과 요청 시각. 폴더는 다 내려받을 때까지 자기 상태가 바뀌지 않으므로
+    /// 끝날 때까지(최대 30분) 동기화 중으로 보이고 계속 다시 읽는다.
+    private var requestedDownloads: [URL: Date] = [:]
     /// 목록에 내용이 표시된 폴더(Location.key). 검색 결과나 다른 폴더를 보이는 중이면 현재 위치와 다르다.
     private var listedLocation: String?
     /// 화면에 아직 넣지 않은 검색 결과. 몇 묶음씩 모아서 백그라운드에서 정렬한다 (M8).
@@ -522,6 +525,98 @@ final class BrowserViewController: NSViewController {
 
     // MARK: 클라우드 동기화 상태
 
+    /// 클라우드 폴더에서만 "지금 다운로드"·"공간 확보"를 메뉴에 넣는다.
+    var showsCloudActions: Bool { fileList.showsStatusColumn && !isThisMac }
+
+    /// 선택에 내려받을 것이 있는가. 상태를 아직 못 읽은 항목은 있다고 본다.
+    var canDownloadSelection: Bool {
+        showsCloudActions && fileList.selectedItems.contains { item in
+            guard let state = fileList.cloudStatuses[item.url]?.state else { return true }
+            return state == .onlineOnly || state == .partiallyOnline
+        }
+    }
+
+    /// 선택에 이 Mac 에 있는 내용이 있는가. 상태를 아직 못 읽은 항목은 있다고 본다.
+    var canFreeUpSelection: Bool {
+        showsCloudActions && fileList.selectedItems.contains { item in
+            guard let state = fileList.cloudStatuses[item.url]?.state else { return true }
+            return state == .local || state == .partiallyOnline || state == .syncing
+        }
+    }
+
+    @objc func downloadCloudItems(_ sender: Any?) {
+        let urls = fileList.selectedURLs
+        guard showsCloudActions, !urls.isEmpty else { return }
+        let now = Date()
+        for url in urls { requestedDownloads[url] = now }
+        refreshCloudStatus(first: urls)
+        Task { [weak self] in
+            let failures = await Task.detached(priority: .userInitiated) { () -> [CloudActions.Failure] in
+                var failures: [CloudActions.Failure] = []
+                CloudActions.download(urls, failures: &failures)
+                return failures
+            }.value
+            guard let self, !self.isClosed else { return }
+            for failure in failures { self.requestedDownloads[failure.url] = nil }
+            self.refreshCloudStatus(first: urls)
+            self.reportCloudFailures(failures, title: L("일부 항목을 다운로드하지 못했습니다."))
+        }
+    }
+
+    @objc func freeUpCloudSpace(_ sender: Any?) {
+        let urls = fileList.selectedURLs
+        guard showsCloudActions, !urls.isEmpty else { return }
+        for url in urls { requestedDownloads[url] = nil }
+        Task { [weak self] in
+            let failures = await Task.detached(priority: .userInitiated) { () -> [CloudActions.Failure] in
+                var failures: [CloudActions.Failure] = []
+                CloudActions.freeUpSpace(urls, failures: &failures)
+                return failures
+            }.value
+            guard let self, !self.isClosed else { return }
+            self.refreshCloudStatus(first: urls)
+            self.reportCloudFailures(failures, title: L("일부 항목의 공간을 확보하지 못했습니다."))
+        }
+    }
+
+    /// 실패한 항목을 최대 5개까지 이름과 이유로 보여 준다.
+    private func reportCloudFailures(_ failures: [CloudActions.Failure], title: String) {
+        guard !failures.isEmpty, let window = view.window else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = title
+        var lines = failures.prefix(5).map { "\($0.url.lastPathComponent): \($0.message)" }
+        if failures.count > 5 { lines.append(L("  외 %d개", failures.count - 5).trimmingCharacters(in: .whitespaces)) }
+        alert.informativeText = lines.joined(separator: "\n")
+        alert.addButton(withTitle: L("확인"))
+        alert.beginSheetModal(for: window)
+    }
+
+    /// 방금 바꾼 항목을 먼저, 나머지를 뒤에 다시 읽는다. 로더는 새 요청이 이전 요청을 버리므로 목록 전체를 다시 넣는다.
+    private func refreshCloudStatus(first urls: [URL]) {
+        guard showsCloudActions else { return }
+        cloudPollTimer?.invalidate()
+        cloudPollTimer = nil
+        let changed = Set(urls)
+        loadCloudStatus(urls + fileList.urlsVisibleFirst.filter { !changed.contains($0) })
+    }
+
+    /// 다운로드를 요청한 항목이 아직 다 내려오지 않았으면 동기화 중으로 바꿔 보여 준다. 다 내려왔거나 30분이 지나면 잊는다.
+    private func markingRequestedDownloads(_ batch: CloudStatusBatch) -> CloudStatusBatch {
+        guard !requestedDownloads.isEmpty else { return batch }
+        var statuses = batch.statuses
+        for url in batch.checked {
+            guard let requested = requestedDownloads[url] else { continue }
+            guard let status = statuses[url], status.state == .onlineOnly || status.state == .partiallyOnline,
+                  Date().timeIntervalSince(requested) < 30 * 60 else {
+                requestedDownloads[url] = nil
+                continue
+            }
+            statuses[url] = CloudStatus(state: .syncing, isShared: status.isShared)
+        }
+        return CloudStatusBatch(statuses: statuses, checked: batch.checked)
+    }
+
     /// 목록이 보인 뒤 상태를 백그라운드에서 채운다. 클라우드 폴더가 아니면 아무것도 읽지 않는다.
     private func startCloudStatus() {
         cloudPollTimer?.invalidate()
@@ -540,7 +635,7 @@ final class BrowserViewController: NSViewController {
         cloudLoader.load(urls, onBatch: { [weak self] batch in
             MainActor.assumeIsolated {
                 guard let self, generation == self.loadGeneration else { return }
-                self.fileList.applyCloudStatus(batch)
+                self.fileList.applyCloudStatus(self.markingRequestedDownloads(batch))
             }
         }, onFinish: { [weak self] in
             MainActor.assumeIsolated {
@@ -571,6 +666,7 @@ final class BrowserViewController: NSViewController {
         cloudPollTimer?.invalidate()
         cloudPollTimer = nil
         if clear {
+            requestedDownloads = [:]
             fileList.clearCloudStatuses()
             fileList.showsStatusColumn = false
         }

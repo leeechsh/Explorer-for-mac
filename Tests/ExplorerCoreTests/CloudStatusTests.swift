@@ -129,3 +129,55 @@ private final class Locked<Value>: @unchecked Sendable {
     var value: Value { lock.withLock { stored } }
     func update(_ change: (inout Value) -> Void) { lock.withLock { change(&stored) } }
 }
+
+final class CloudActionsTests: TemporaryDirectoryTestCase {
+    private struct Refused: LocalizedError { var errorDescription: String? { "refused" } }
+
+    func testDownloadWalksFoldersAndRequestsOnlyOnlineOnlyFiles() throws {
+        let single = try file("single.cloud")
+        try file("folder/a.cloud")
+        try file("folder/local.txt")
+        try file("folder/deep/b.cloud")
+        try manager.createSymbolicLink(at: root.appendingPathComponent("folder/link"), withDestinationURL: try folder("outside"))
+        try file("outside/c.cloud")
+        var started: [String] = []
+        var failures: [CloudActions.Failure] = []
+        let count = CloudActions.download([single, root.appendingPathComponent("folder")],
+                                          needsDownload: { $0.pathExtension == "cloud" },
+                                          start: { started.append($0.lastPathComponent) }, failures: &failures)
+        XCTAssertEqual(count, 3)
+        // Links are not followed, so outside/c.cloud is not requested.
+        XCTAssertEqual(Set(started), ["single.cloud", "a.cloud", "b.cloud"])
+        XCTAssertTrue(failures.isEmpty)
+    }
+
+    func testDownloadCollectsFailuresAndStopsWhenCancelled() throws {
+        let first = try file("first.cloud")
+        let second = try file("second.cloud")
+        var failures: [CloudActions.Failure] = []
+        let count = CloudActions.download([first, second], needsDownload: { _ in true },
+                                          start: { if $0 == first { throw Refused() } }, failures: &failures)
+        XCTAssertEqual(count, 1)
+        XCTAssertEqual(failures.map(\.url), [first])
+        XCTAssertEqual(failures.first?.message, "refused")
+        var none: [CloudActions.Failure] = []
+        XCTAssertEqual(CloudActions.download([first], isCancelled: { true }, needsDownload: { _ in true },
+                                             start: { _ in XCTFail("started after cancel") }, failures: &none), 0)
+    }
+
+    func testFreeUpSpaceEvictsEachItemAndKeepsGoingAfterARefusal() throws {
+        let urls = try ["a", "b", "c"].map { try file($0) }
+        var evicted: [URL] = []
+        var failures: [CloudActions.Failure] = []
+        CloudActions.freeUpSpace(urls, evict: { url in
+            if url == urls[1] { throw Refused() }
+            evicted.append(url)
+        }, failures: &failures)
+        XCTAssertEqual(evicted, [urls[0], urls[2]])
+        XCTAssertEqual(failures.map(\.url), [urls[1]])
+    }
+
+    func testLocalFilesNeedNoDownload() throws {
+        XCTAssertFalse(CloudActions.isOnlineOnlyFile(try file("local.txt")))
+    }
+}

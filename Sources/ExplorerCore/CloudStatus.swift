@@ -152,6 +152,11 @@ public enum CloudStatusReader {
 public struct CloudStatusBatch: Sendable {
     public let statuses: [URL: CloudStatus]
     public let checked: [URL]
+
+    public init(statuses: [URL: CloudStatus], checked: [URL]) {
+        self.statuses = statuses
+        self.checked = checked
+    }
 }
 
 /// 상태를 백그라운드에서 묶음으로 읽는다. 큰 폴더(2800개 ≈ 2초)에서도 목록은 먼저 보이게 한다.
@@ -199,5 +204,64 @@ public final class CloudStatusLoader: @unchecked Sendable {
 
     private func isCurrent(_ token: Int) -> Bool {
         lock.withLock { generation == token }
+    }
+}
+
+/// 오른쪽 클릭 "지금 다운로드"와 "공간 확보". 클라우드의 데이터는 바꾸지 않고 이 Mac 에 둘지만 바꾼다.
+public enum CloudActions {
+    public struct Failure: Sendable {
+        public let url: URL
+        public let message: String
+    }
+
+    /// 온라인 전용 파일의 내려받기를 요청한다. 내려받기는 백그라운드에서 진행된다.
+    /// startDownloadingUbiquitousItem 은 폴더에 쓰면 아무것도 하지 않으므로, 폴더는 안을 돌며 파일마다 요청한다.
+    /// 자리표시자 폴더도 들어간다(목록을 가져와야 그 안의 파일을 내려받을 수 있다). 요청한 파일 수를 돌려준다.
+    @discardableResult
+    public static func download(_ urls: [URL], isCancelled: () -> Bool = { false },
+                                needsDownload: (URL) -> Bool = isOnlineOnlyFile,
+                                start: (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) },
+                                failures: inout [Failure]) -> Int {
+        var requested = 0
+        func request(_ url: URL) {
+            guard needsDownload(url) else { return }
+            do { try start(url); requested += 1 }
+            catch { failures.append(Failure(url: url, message: error.localizedDescription)) }
+        }
+        for url in urls {
+            guard !isCancelled() else { break }
+            guard isDirectory(url) else { request(url); continue }
+            guard let enumerator = FileManager.default.enumerator(
+                at: url, includingPropertiesForKeys: [.isDirectoryKey, .ubiquitousItemDownloadingStatusKey],
+                options: [], errorHandler: { _, _ in true }
+            ) else { continue }
+            while !isCancelled(), let child = enumerator.nextObject() as? URL {
+                if !isDirectory(child) { request(child) }
+            }
+        }
+        return requested
+    }
+
+    /// 이 Mac 의 사본을 지우고 자리표시자로 바꾼다. 폴더는 시스템이 안의 항목까지 처리한다.
+    /// 아직 올라가지 않은 파일은 시스템이 거부하므로 데이터를 잃지 않는다. 그런 항목은 failures 에 담긴다.
+    public static func freeUpSpace(_ urls: [URL],
+                                   evict: (URL) throws -> Void = { try FileManager.default.evictUbiquitousItem(at: $0) },
+                                   failures: inout [Failure]) {
+        for url in urls {
+            do { try evict(url) }
+            catch { failures.append(Failure(url: url, message: error.localizedDescription)) }
+        }
+    }
+
+    public static func isOnlineOnlyFile(_ url: URL) -> Bool {
+        var url = url
+        url.removeAllCachedResourceValues()
+        return (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?
+            .ubiquitousItemDownloadingStatus == .notDownloaded
+    }
+
+    /// 링크는 따라가지 않는다.
+    private static func isDirectory(_ url: URL) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeDirectory
     }
 }
