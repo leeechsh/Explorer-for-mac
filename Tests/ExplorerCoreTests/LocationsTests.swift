@@ -1,0 +1,43 @@
+import Foundation
+import XCTest
+@testable import ExplorerCore
+
+final class LocationsTests: TemporaryDirectoryTestCase {
+    func testVolumeKinds() {
+        XCTAssertEqual(VolumeKind.classify(isRoot: true, isInternal: false, isLocal: true, format: "apfs"), .internal)
+        XCTAssertEqual(VolumeKind.classify(isRoot: false, isInternal: true, isLocal: true, format: "apfs"), .internal)
+        XCTAssertEqual(VolumeKind.classify(isRoot: false, isInternal: false, isLocal: true, format: "msdos"), .external)
+        XCTAssertEqual(VolumeKind.classify(isRoot: false, isInternal: false, isLocal: true, format: "cd9660"), .optical)
+        XCTAssertEqual(VolumeKind.classify(isRoot: false, isInternal: false, isLocal: true, format: "SMBFS"), .network)
+        XCTAssertEqual(VolumeKind.classify(isRoot: false, isInternal: false, isLocal: false, format: nil), .network)
+    }
+
+    func testVolumesSortStartupFirstThenByKindAndName() {
+        func volume(_ path: String, _ name: String, _ kind: VolumeKind) -> VolumeInfo {
+            VolumeInfo(url: URL(fileURLWithPath: path), name: name, totalBytes: 0, availableBytes: 0,
+                       isRemovable: false, isInternal: kind == .internal, kind: kind)
+        }
+        let volumes = [volume("/Volumes/share", "Share", .network), volume("/Volumes/b", "b", .external),
+                       volume("/Volumes/A", "A", .external), volume("/", "Macintosh HD", .internal)]
+        XCTAssertEqual(volumes.sorted(by: VolumeLister.order).map(\.name), ["Macintosh HD", "A", "b", "Share"])
+        XCTAssertEqual(VolumeLister.volumes().first?.url.path, "/")
+    }
+
+    func testCloudDrivesListICloudFirstAndNameAccountsOnlyWhenNeeded() throws {
+        try folder("Library/Mobile Documents/com~apple~CloudDocs")
+        try folder("Library/CloudStorage/OneDrive-Personal")
+        try folder("Library/CloudStorage/GoogleDrive-a@example.com")
+        try folder("Library/CloudStorage/GoogleDrive-b@example.com")
+        try folder("Library/CloudStorage/Dropbox")
+        try file("Library/CloudStorage/notes.txt")
+        let drives = CloudDriveLister.drives(home: root)
+        XCTAssertEqual(drives.map(\.name), ["iCloud Drive", "Dropbox", "Google Drive (a@example.com)",
+                                            "Google Drive (b@example.com)", "OneDrive"])
+        XCTAssertEqual(drives.map(\.isICloud), [true, false, false, false, false])
+        XCTAssertEqual(drives.last?.url.lastPathComponent, "OneDrive-Personal")
+    }
+
+    func testNoCloudDrivesWhenFoldersAreMissing() {
+        XCTAssertTrue(CloudDriveLister.drives(home: root).isEmpty)
+    }
+}

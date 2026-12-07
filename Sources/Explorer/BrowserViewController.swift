@@ -45,6 +45,8 @@ final class BrowserViewController: NSViewController {
     private var searchFlushGeneration: Int?
     private var searchSortGeneration: Int?
     private var didLayoutSplit = false
+    /// 탐색 창 기본 폭. Finder 사이드바와 비슷하게 좁게 둔다.
+    static let defaultNavWidth: CGFloat = 190
 
     // 화면 요소
     private lazy var backButton = UI.circleButton("arrow.left", tip: L("뒤로 (⌘[)"), target: self, action: #selector(goBack(_:)))
@@ -119,7 +121,8 @@ final class BrowserViewController: NSViewController {
 
         splitView.isVertical = true
         splitView.dividerStyle = .thin
-        splitView.autosaveName = "ExplorerSplit"
+        // 탐색 창 기본 폭을 줄이면서 이름을 바꿨다. 예전 폭이 남아 넓게 열리지 않게 한다.
+        splitView.autosaveName = "ExplorerSplit2"
         splitView.addArrangedSubview(navPane)
         splitView.addArrangedSubview(centerContainer)
         splitView.addArrangedSubview(previewPane)
@@ -191,7 +194,7 @@ final class BrowserViewController: NSViewController {
         super.viewDidAppear()
         if !didLayoutSplit {
             didLayoutSplit = true
-            if navPane.frame.width < 150 { splitView.setPosition(230, ofDividerAt: 0) }
+            if navPane.frame.width < 150 { splitView.setPosition(Self.defaultNavWidth, ofDividerAt: 0) }
             fileList.focus()
         }
         updateChrome()

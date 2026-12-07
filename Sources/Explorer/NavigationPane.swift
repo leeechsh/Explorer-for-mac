@@ -1,14 +1,17 @@
 import AppKit
 import ExplorerCore
+import IOKit.ps
 
 /// 탐색 창 항목.
 @MainActor
 final class NavNode: NSObject {
-    enum Kind { case home, header, folder, pinned, thisMac, volume, trash }
+    enum Kind { case home, header, folder, pinned, thisMac, volume, cloud, trash }
     let kind: Kind
     let title: String
     let url: URL?
     let volume: VolumeInfo?
+    /// 클라우드 위치일 때 iCloud Drive 인지. 아이콘을 고르는 데 쓴다.
+    var isICloud = false
     /// nil 이면 아직 하위 폴더를 읽지 않았다.
     var children: [NavNode]?
     /// 백그라운드에서 하위 폴더를 읽는 중.
@@ -24,7 +27,8 @@ final class NavNode: NSObject {
         self.children = children
     }
 
-    var isExpandable: Bool { kind != .trash }
+    /// 머리글, 내 Mac, 휴지통은 펼치지 않는다. 폴더 트리가 있는 항목만 펼친다.
+    var isExpandable: Bool { readsChildren }
 
     /// 읽어 둔 하위 폴더. 아직 읽지 않았으면 빈 배열이다.
     var loadedChildren: [NavNode] { children ?? [] }
@@ -50,14 +54,18 @@ extension NavNode {
         return FileSorter.sorted(items, by: ExplorerCore.SortOrder())
     }
 
-    /// 빠른 액세스·내 Mac 처럼 섹션 머리글로 그리는 노드.
-    var isSectionHeader: Bool { kind == .header || kind == .thisMac }
+    /// 빠른 액세스·위치처럼 섹션 머리글로 그리는 노드. 펼치거나 고를 수 없는 이름표다.
+    var isSectionHeader: Bool { kind == .header }
 
     /// 트리 노드 중 하위 폴더를 디스크에서 읽어 채우는 종류.
-    var readsChildren: Bool { [.home, .folder, .pinned, .volume].contains(kind) }
+    var readsChildren: Bool { [.home, .folder, .pinned, .volume, .cloud].contains(kind) }
+
+    /// 다시 만들 때 같은 항목을 알아보는 열쇠.
+    var identity: String { "\(kind)|" + (url.map(Location.key) ?? title) }
 }
 
-/// N6 탐색 창: 홈 / 빠른 액세스 / 내 Mac(볼륨, 용량 막대) / 휴지통.
+/// N6 탐색 창: 홈, 빠른 액세스 (고정 폴더), 위치 (내 Mac, 볼륨, 네트워크, 클라우드), 휴지통.
+/// Finder 사이드바처럼 머리글 아래 항목을 한 단계 목록으로 나란히 놓는다. 머리글은 접지 않는다.
 @MainActor
 final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate {
     var onNavigate: ((URL) -> Void)?
@@ -70,8 +78,8 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
     private let scroll = NSScrollView()
     private let background = MicaView()
     private var roots: [NavNode] = []
-    private var quickAccess = NavNode(.header, title: L("빠른 액세스"), url: nil, children: [])
-    private var thisMac = NavNode(.thisMac, title: L("내 Mac"), url: Location.thisMac, children: [])
+    private let quickAccess = NavNode(.header, title: L("빠른 액세스"), url: nil)
+    private let locations = NavNode(.header, title: L("위치"), url: nil)
     private var suppressSelection = false
     /// 마지막으로 select(url:) 로 고른 위치. 트리를 다시 그린 뒤 선택을 되살릴 때 쓴다.
     private var selectedURL: URL?
@@ -111,40 +119,52 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
 
     // MARK: 데이터
 
-    func reloadAll() {
-        quickAccess.children = pinnedNodes()
-        thisMac.children = volumeNodes()
-        var nodes = [NavNode(.home, title: L("홈"), url: Location.home), quickAccess, thisMac]
-        if let trash = Location.trash { nodes.append(NavNode(.trash, title: L("휴지통"), url: trash)) }
-        roots = nodes
-        outline.reloadData()
-        outline.expandItem(quickAccess)
-        outline.expandItem(thisMac)
-        outline.sizeLastColumnToFit()
-    }
+    func reloadAll() { rebuild() }
+    func reloadPins() { rebuild() }
+    func reloadVolumes() { rebuild() }
 
-    func reloadPins() {
-        quickAccess.children = pinnedNodes()
-        outline.reloadItem(quickAccess, reloadChildren: true)
-        outline.expandItem(quickAccess)
-        outline.sizeLastColumnToFit()
-    }
-
-    func reloadVolumes() {
-        thisMac.children = volumeNodes()
-        outline.reloadItem(thisMac, reloadChildren: true)
-        outline.expandItem(thisMac)
-        outline.sizeLastColumnToFit()
-    }
-
-    private func pinnedNodes() -> [NavNode] {
-        AppState.shared.pins.folders.map {
+    /// 맨 위 목록을 다시 만든다. 같은 항목은 읽어 둔 하위 폴더와 펼침 상태를 이어받는다.
+    private func rebuild() {
+        var previous: [String: NavNode] = [:]
+        var expandedRoots = Set<String>()
+        var expanded = Set<ObjectIdentifier>()
+        for node in roots { previous[node.identity] = node }
+        for row in 0..<outline.numberOfRows {
+            guard let node = outline.item(atRow: row) as? NavNode, outline.isItemExpanded(node) else { continue }
+            if outline.level(forRow: row) == 0 { expandedRoots.insert(node.identity) } else { expanded.insert(ObjectIdentifier(node)) }
+        }
+        var nodes = [NavNode(.home, title: L("홈"), url: Location.home), quickAccess]
+        nodes += AppState.shared.pins.folders.map {
             NavNode(.pinned, title: FileManager.default.displayName(atPath: $0.path), url: $0)
         }
+        nodes.append(locations)
+        nodes.append(NavNode(.thisMac, title: L("내 Mac"), url: Location.thisMac))
+        nodes += VolumeLister.volumes().map { NavNode(.volume, title: $0.name, url: $0.url, volume: $0) }
+        nodes += CloudDriveLister.drives().map { drive in
+            let node = NavNode(.cloud, title: drive.name, url: drive.url)
+            node.isICloud = drive.isICloud
+            return node
+        }
+        if let trash = Location.trash { nodes.append(NavNode(.trash, title: L("휴지통"), url: trash)) }
+        for node in nodes where node.readsChildren {
+            node.children = previous[node.identity]?.children
+        }
+        roots = nodes
+        outline.reloadData()
+        func restore(_ node: NavNode) {
+            outline.expandItem(node)
+            for child in node.loadedChildren where expanded.contains(ObjectIdentifier(child)) { restore(child) }
+        }
+        for node in roots where expandedRoots.contains(node.identity) && !node.loadedChildren.isEmpty { restore(node) }
+        outline.sizeLastColumnToFit()
+        if let selectedURL { select(url: selectedURL) }
     }
 
-    private func volumeNodes() -> [NavNode] {
-        VolumeLister.volumes().map { NavNode(.volume, title: $0.name, url: $0.url, volume: $0) }
+    /// 맨 위 목록에서 고정 항목이 차지하는 자리.
+    private var pinRange: Range<Int> {
+        guard let header = roots.firstIndex(where: { $0 === quickAccess }) else { return 0..<0 }
+        let start = header + 1
+        return start..<(roots[start...].firstIndex { $0.kind != .pinned } ?? roots.count)
     }
 
     /// 이미 읽어 둔 노드의 하위 폴더를 다시 읽는다. folders 가 nil 이면 읽어 둔 노드 전부다.
@@ -249,7 +269,7 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let node = item as? NavNode else { return nil }
-        if let volume = node.volume { return VolumeCellView(volume: volume) }
+        if let volume = node.volume, volume.totalBytes > 0 { return VolumeCellView(volume: volume, icon: icon(for: node)) }
         if node.isSectionHeader { return sectionHeaderCell(node) }
         let cell = NSTableCellView()
         let image = NSImageView(image: icon(for: node))
@@ -289,7 +309,7 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
 
     private static let pinIdentifier = NSUserInterfaceItemIdentifier("pin")
 
-    /// 빠른 액세스·내 Mac 섹션 머리글: 11pt 회색 굵은 글자 (DESIGN 6장). 내 Mac 은 눌러서 이동할 수 있다.
+    /// 빠른 액세스·위치 섹션 머리글: 11pt 회색 굵은 글자 (DESIGN 6장).
     private func sectionHeaderCell(_ node: NavNode) -> NSTableCellView {
         let cell = NSTableCellView()
         let text = UI.label(node.title, size: Theme.Font.status, color: Theme.secondaryText)
@@ -311,31 +331,20 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
         return row
     }
 
+    /// 모든 행이 같은 모양의 SF Symbol 을 accent 한 색, 같은 크기로 쓴다 (Finder 사이드바와 같은 시각 언어).
     private func icon(for node: NavNode) -> NSImage {
-        switch node.kind {
-        // 폴더는 노랑, 그 밖의 기호는 accent 한 색으로 맞춘다 (DESIGN 6장).
-        case .home: return tinted("house.fill", L("홈"), Theme.accent)
-        case .header: return tinted("star.fill", L("빠른 액세스"), Theme.accent)
-        case .thisMac: return ThisMacView.computerIcon
-        case .trash: return tinted("trash.fill", L("휴지통"), Theme.accent)
-        default: return node.url.map { IconCache.shared.icon(for: $0) } ?? FolderIcon.image()
-        }
-    }
-
-    private func tinted(_ name: String, _ label: String, _ color: NSColor) -> NSImage {
-        let image = Theme.symbol(name, label, size: 13)
-        return image.withSymbolConfiguration(.init(paletteColors: [color])) ?? image
+        NavIcon.image(NavIcon.symbol(for: node), node.title)
     }
 
     func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
         guard let node = item as? NavNode else { return Theme.Metric.rowHeight }
-        if node.kind == .volume { return 38 }
+        if let volume = node.volume, volume.totalBytes > 0 { return 38 }
         // 머리글 위에 간격 12 를 더 둔다.
         return node.isSectionHeader ? Theme.Metric.rowHeight + Theme.Space.m : Theme.Metric.rowHeight
     }
 
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
-        (item as? NavNode)?.kind != .header
+        (item as? NavNode)?.isSectionHeader == false
     }
 
     // MARK: 마우스를 올린 행
@@ -343,7 +352,7 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
     fileprivate func setHoveredRow(_ row: Int) {
         outline.enumerateAvailableRowViews { view, index in
             let node = outline.item(atRow: index) as? NavNode
-            (view as? ThemedRowView)?.isHovered = index == row && node?.kind != .header
+            (view as? ThemedRowView)?.isHovered = index == row && node?.isSectionHeader == false
             if node?.kind == .pinned, let cell = view.view(atColumn: 0) as? NSView {
                 cell.subviews.first { $0.identifier == Self.pinIdentifier }?.isHidden = index != row
             }
@@ -371,15 +380,13 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
         // 탐색 창에서 끈 고정 항목은 빠른 액세스 안에서 순서만 바꾼다. 실제 폴더를 옮기거나 버리지 않는다.
         // 다른 창의 탐색 창에서 끈 것도 같다. 고정 목록은 모든 창이 함께 쓴다.
         let fromPane = info.draggingSource is NavOutlineView
-        if fromPane, (item as? NavNode) !== quickAccess { return [] }
         // 빠른 액세스 머리글이나 고정 항목 사이에 폴더를 놓으면 고정한다 (Windows 와 같음).
-        if (item as? NavNode) === quickAccess {
+        if let position = pinPosition(item as? NavNode, index: index, fromPane: fromPane) {
             guard !Self.folders(in: info).isEmpty else { return [] }
-            let position = index == NSOutlineViewDropOnItemIndex ? quickAccess.children?.count ?? 0 : index
-            outlineView.setDropItem(quickAccess, dropChildIndex: position)
+            outlineView.setDropItem(nil, dropChildIndex: pinRange.lowerBound + position)
             return .link
         }
-        guard let node = item as? NavNode, index == NSOutlineViewDropOnItemIndex,
+        guard !fromPane, let node = item as? NavNode, index == NSOutlineViewDropOnItemIndex,
               let url = node.url, !Location.isThisMac(url) else { return [] }
         if node.kind == .trash {
             // 끄는 쪽이 이동을 허용할 때만 휴지통으로 보낸다.
@@ -389,12 +396,27 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
         return DragPolicy.operation(for: info, urls: DragPolicy.fileURLs(from: info.draggingPasteboard), destination: url)
     }
 
+    /// 놓으면 고정할 자리 (고정 목록 안의 순번). 고정과 상관없는 곳이면 nil.
+    /// 머리글 위는 맨 끝, 고정 항목 사이는 그 자리. 탐색 창에서 끈 것을 고정 항목 위에 놓으면 그 앞이다.
+    private func pinPosition(_ node: NavNode?, index: Int, fromPane: Bool) -> Int? {
+        let range = pinRange
+        if node === quickAccess { return range.count }
+        if node == nil, index != NSOutlineViewDropOnItemIndex, range.lowerBound <= index, index <= range.upperBound {
+            return index - range.lowerBound
+        }
+        if fromPane, let node, node.kind == .pinned, let row = roots.firstIndex(where: { $0 === node }) {
+            return row - range.lowerBound
+        }
+        return nil
+    }
+
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo,
                      item: Any?, childIndex index: Int) -> Bool {
-        if (item as? NavNode) === quickAccess {
+        if item == nil {
+            let range = pinRange
             let folders = Self.folders(in: info)
-            guard !folders.isEmpty else { return false }
-            AppState.shared.pin(folders, at: index)
+            guard !folders.isEmpty, range.lowerBound <= index, index <= range.upperBound else { return false }
+            AppState.shared.pin(folders, at: index - range.lowerBound)
             return true
         }
         guard let node = item as? NavNode, let url = node.url else { return false }
@@ -429,6 +451,10 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
             menu.addItem(.separator())
             addItem(menu, L("속성"), #selector(showProperties(_:)), url)
         }
+        if node.volume?.isEjectable == true {
+            menu.addItem(.separator())
+            addItem(menu, L("꺼내기"), #selector(eject(_:)), url)
+        }
         return menu
     }
 
@@ -455,6 +481,21 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
 
     @objc private func togglePin(_ sender: NSMenuItem) {
         if let url = sender.representedObject as? URL { AppState.shared.togglePin(url) }
+    }
+
+    /// 외장 디스크, 디스크 이미지, 네트워크 공유를 꺼낸다. 끝나면 볼륨 알림이 목록을 다시 만든다.
+    @objc private func eject(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        Task.detached(priority: .userInitiated) {
+            do {
+                try NSWorkspace.shared.unmountAndEjectDevice(at: url)
+            } catch {
+                await MainActor.run {
+                    let alert = NSAlert(error: error)
+                    alert.runModal()
+                }
+            }
+        }
     }
 
     @objc private func showProperties(_ sender: NSMenuItem) {
@@ -544,10 +585,9 @@ final class NavOutlineView: NSOutlineView {
 /// 볼륨 행: 아이콘, 이름, 용량 막대.
 @MainActor
 final class VolumeCellView: NSTableCellView {
-    init(volume: VolumeInfo) {
+    init(volume: VolumeInfo, icon: NSImage) {
         super.init(frame: .zero)
-        let symbol = Theme.symbol("internaldrive.fill", volume.name, size: 13)
-        let image = NSImageView(image: symbol.withSymbolConfiguration(.init(paletteColors: [Theme.accent])) ?? symbol)
+        let image = NSImageView(image: icon)
         image.translatesAutoresizingMaskIntoConstraints = false
         image.imageScaling = .scaleProportionallyUpOrDown
         let name = UI.label(volume.name, size: Theme.Font.body)
@@ -558,7 +598,7 @@ final class VolumeCellView: NSTableCellView {
         toolTip = CapacityBar.caption(for: volume)
         NSLayoutConstraint.activate([
             image.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-            image.centerYAnchor.constraint(equalTo: centerYAnchor),
+            image.centerYAnchor.constraint(equalTo: name.centerYAnchor),
             image.widthAnchor.constraint(equalToConstant: 16),
             image.heightAnchor.constraint(equalToConstant: 16),
             name.leadingAnchor.constraint(equalTo: image.trailingAnchor, constant: 8),
@@ -604,4 +644,54 @@ final class CapacityBar: NSView {
     static func caption(for volume: VolumeInfo) -> String {
         L("%1$@ 중 %2$@ 사용 가능", Formats.humanSize(volume.totalBytes), Formats.humanSize(volume.availableBytes))
     }
+}
+
+/// 탐색 창 아이콘: 윤곽선 SF Symbol, 13pt, accent 한 색.
+@MainActor
+enum NavIcon {
+    static func image(_ name: String, _ label: String) -> NSImage {
+        let image = Theme.symbol(name, label, size: 13)
+        // 단색으로 그린다. 여러 층 기호(노트북 화면 등)가 면으로 채워져 무거워 보이지 않게 한다.
+        let config = NSImage.SymbolConfiguration(paletteColors: [Theme.accent]).applying(.preferringMonochrome())
+        return image.withSymbolConfiguration(config) ?? image
+    }
+
+    static func symbol(for node: NavNode) -> String {
+        switch node.kind {
+        case .header: return "folder"
+        case .thisMac: return computer
+        case .trash: return "trash"
+        case .cloud: return node.isICloud ? "icloud" : "cloud"
+        case .volume:
+            switch node.volume?.kind ?? .internal {
+            case .internal: return "internaldrive"
+            case .external: return "externaldrive"
+            case .optical: return "opticaldisc"
+            case .network: return "network"
+            }
+        case .home, .pinned, .folder:
+            return node.url.map(folderSymbol) ?? "folder"
+        }
+    }
+
+    /// 표준 폴더는 저마다의 기호, 나머지는 폴더.
+    static func folderSymbol(_ url: URL) -> String {
+        let key = Location.key(url)
+        if key == Location.key(Location.home) { return "house" }
+        if key == Location.key(Location.applications) { return "square.grid.2x2" }
+        let map: [(FileManager.SearchPathDirectory, String)] = [
+            (.desktopDirectory, "menubar.dock.rectangle"), (.documentDirectory, "doc"),
+            (.downloadsDirectory, "arrow.down.circle"), (.picturesDirectory, "photo"),
+            (.musicDirectory, "music.note"), (.moviesDirectory, "film"),
+        ]
+        for (dir, symbol) in map where Location.standard(dir).map(Location.key) == key { return symbol }
+        return "folder"
+    }
+
+    /// 배터리가 있으면 노트북 기호.
+    static let computer: String = {
+        let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue()
+        let list = info.flatMap { IOPSCopyPowerSourcesList($0)?.takeRetainedValue() as? [CFTypeRef] } ?? []
+        return list.isEmpty ? "desktopcomputer" : "laptopcomputer"
+    }()
 }

@@ -162,6 +162,23 @@ public enum FolderSizeCalculator {
     }
 }
 
+/// 탐색 창 "위치" 에서 아이콘을 고르는 볼륨 종류.
+public enum VolumeKind: String, Hashable, Sendable {
+    case `internal`, external, optical, network
+
+    static let networkFormats: Set<String> = ["smbfs", "afpfs", "nfs", "webdav", "ftp", "cifs", "macfuse_network"]
+    static let opticalFormats: Set<String> = ["cd9660", "udf", "cddafs"]
+
+    /// 시동 볼륨과 내장 디스크는 internal, 네트워크 파일 시스템은 network, CD·DVD 는 optical, 나머지는 external.
+    public static func classify(isRoot: Bool, isInternal: Bool, isLocal: Bool, format: String?) -> VolumeKind {
+        let format = format?.lowercased() ?? ""
+        if isRoot { return .internal }
+        if !isLocal || networkFormats.contains(format) { return .network }
+        if opticalFormats.contains(format) { return .optical }
+        return isInternal ? .internal : .external
+    }
+}
+
 public struct VolumeInfo: Hashable, Sendable {
     public let url: URL
     public let name: String
@@ -169,18 +186,26 @@ public struct VolumeInfo: Hashable, Sendable {
     public let availableBytes: Int64
     public let isRemovable: Bool
     public let isInternal: Bool
-    public init(url: URL, name: String, totalBytes: Int64, availableBytes: Int64, isRemovable: Bool, isInternal: Bool) {
+    public let kind: VolumeKind
+    /// 꺼낼 수 있는 볼륨 (외장 디스크, 디스크 이미지, 네트워크 공유).
+    public let isEjectable: Bool
+    public init(url: URL, name: String, totalBytes: Int64, availableBytes: Int64, isRemovable: Bool, isInternal: Bool,
+                kind: VolumeKind? = nil, isEjectable: Bool = false) {
         self.url = url; self.name = name; self.totalBytes = totalBytes
         self.availableBytes = availableBytes; self.isRemovable = isRemovable; self.isInternal = isInternal
+        self.kind = kind ?? (isInternal ? .internal : .external)
+        self.isEjectable = isEjectable
     }
 }
 
 public enum VolumeLister {
-    /// "내 PC" 에 보일 마운트된 볼륨 (루트 볼륨 포함, 숨김 볼륨 제외).
+    /// 탐색 창 "위치" 와 "내 Mac" 에 보일 마운트된 볼륨: 시동 볼륨, 외장·이동식 디스크, 디스크 이미지, 네트워크 공유.
+    /// 시스템 볼륨처럼 숨겨진 것은 뺀다.
     public static func volumes() -> [VolumeInfo] {
         let keys: Set<URLResourceKey> = [
-            .volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
-            .volumeIsRemovableKey, .volumeIsInternalKey, .isHiddenKey
+            .volumeNameKey, .volumeLocalizedNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+            .volumeIsRemovableKey, .volumeIsInternalKey, .volumeIsLocalKey, .volumeIsEjectableKey,
+            .volumeTypeNameKey, .isHiddenKey
         ]
         let root = URL(fileURLWithPath: "/", isDirectory: true)
         var urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(keys), options: [.skipHiddenVolumes]) ?? []
@@ -190,15 +215,72 @@ public enum VolumeLister {
             guard seen.insert(url.standardizedFileURL.path).inserted,
                   let values = try? url.resourceValues(forKeys: keys),
                   url.path == "/" || values.isHidden != true else { return nil }
+            let isRoot = url.path == "/"
+            let isInternal = values.volumeIsInternal ?? false
             return VolumeInfo(
-                url: url, name: values.volumeName ?? (url.path == "/" ? "Macintosh HD" : url.lastPathComponent),
+                url: url, name: values.volumeName ?? (isRoot ? "Macintosh HD" : url.lastPathComponent),
                 totalBytes: Int64(values.volumeTotalCapacity ?? 0), availableBytes: Int64(values.volumeAvailableCapacity ?? 0),
-                isRemovable: values.volumeIsRemovable ?? false, isInternal: values.volumeIsInternal ?? false
+                isRemovable: values.volumeIsRemovable ?? false, isInternal: isInternal,
+                kind: VolumeKind.classify(isRoot: isRoot, isInternal: isInternal, isLocal: values.volumeIsLocal ?? true,
+                                          format: values.volumeTypeName),
+                isEjectable: !isRoot && (values.volumeIsEjectable ?? false || values.volumeIsLocal == false)
             )
-        }.sorted {
-            if ($0.url.path == "/") != ($1.url.path == "/") { return $0.url.path == "/" }
-            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }.sorted(by: order)
+    }
+
+    /// 시동 볼륨, 내장, 외장, 광학, 네트워크 순. 같은 종류는 이름순.
+    static func order(_ a: VolumeInfo, _ b: VolumeInfo) -> Bool {
+        if (a.url.path == "/") != (b.url.path == "/") { return a.url.path == "/" }
+        let rank: [VolumeKind] = [.internal, .external, .optical, .network]
+        let ra = rank.firstIndex(of: a.kind) ?? 0, rb = rank.firstIndex(of: b.kind) ?? 0
+        if ra != rb { return ra < rb }
+        return a.name.localizedStandardCompare(b.name) == .orderedAscending
+    }
+}
+
+/// 클라우드 저장소 위치: iCloud Drive 와 ~/Library/CloudStorage 아래의 File Provider 폴더 (OneDrive, Google Drive …).
+public struct CloudDrive: Hashable, Sendable {
+    public let name: String
+    public let url: URL
+    public let isICloud: Bool
+    public init(name: String, url: URL, isICloud: Bool) {
+        self.name = name; self.url = url; self.isICloud = isICloud
+    }
+}
+
+public enum CloudDriveLister {
+    private static let providerNames = ["GoogleDrive": "Google Drive"]
+
+    /// home 아래의 클라우드 저장소. iCloud Drive 가 먼저, 나머지는 이름순.
+    public static func drives(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [CloudDrive] {
+        let manager = FileManager.default
+        var drives: [CloudDrive] = []
+        let iCloud = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+        if isFolder(iCloud) { drives.append(CloudDrive(name: "iCloud Drive", url: iCloud, isICloud: true)) }
+        let storage = home.appendingPathComponent("Library/CloudStorage", isDirectory: true)
+        let folders = ((try? manager.contentsOfDirectory(at: storage, includingPropertiesForKeys: [.isDirectoryKey],
+                                                         options: [.skipsHiddenFiles])) ?? []).filter(isFolder)
+        let named = folders.map { url -> (provider: String, account: String?, url: URL) in
+            let folder = url.lastPathComponent
+            guard let dash = folder.firstIndex(of: "-") else { return (folder, nil, url) }
+            let account = String(folder[folder.index(after: dash)...])
+            return (String(folder[..<dash]), account.isEmpty ? nil : account, url)
         }
+        var counts: [String: Int] = [:]
+        for entry in named { counts[entry.provider, default: 0] += 1 }
+        drives += named.map { entry in
+            let provider = providerNames[entry.provider] ?? entry.provider
+            // 같은 서비스의 계정이 여럿일 때만 계정 이름을 붙인다.
+            let name = counts[entry.provider, default: 0] > 1 && entry.account != nil
+                ? "\(provider) (\(entry.account!))" : provider
+            return CloudDrive(name: name, url: entry.url, isICloud: false)
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return drives
+    }
+
+    private static func isFolder(_ url: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 }
 

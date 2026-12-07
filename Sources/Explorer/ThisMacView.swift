@@ -12,7 +12,7 @@ final class ThisMacView: NSView {
 
     /// 내 Mac 아이콘. 탭, 주소 상자, 탐색 창이 함께 쓴다.
     static var computerIcon: NSImage {
-        let image = Theme.symbol("desktopcomputer", L("내 Mac"), size: 13)
+        let image = Theme.symbol(NavIcon.computer, L("내 Mac"), size: 13)
         return image.withSymbolConfiguration(.init(paletteColors: [Theme.accent])) ?? image
     }
 

@@ -241,3 +241,5 @@
 "공간 확보" = "Free Up Space";
 "일부 항목을 다운로드하지 못했습니다." = "Some items couldn’t be downloaded.";
 "일부 항목의 공간을 확보하지 못했습니다." = "Couldn’t free up space for some items.";
+"위치" = "Locations";
+"꺼내기" = "Eject";
