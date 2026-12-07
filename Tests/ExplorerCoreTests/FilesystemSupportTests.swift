@@ -54,6 +54,17 @@ final class FilesystemSupportTests: TemporaryDirectoryTestCase {
         }
     }
 
+    func testLinksToSystemLinkedFoldersAreFolders() throws {
+        // /tmp → /private/tmp: resolvingSymlinksInPath() returns /tmp again, which is still a link.
+        let link = root.appendingPathComponent("tmp-link")
+        try manager.createSymbolicLink(atPath: link.path, withDestinationPath: "/tmp")
+        let item = try FileItem.load(link)
+        XCTAssertTrue(item.isSymlink)
+        XCTAssertTrue(item.isNavigable)
+        XCTAssertNil(item.size)
+        XCTAssertNoThrow(try DirectoryLister.contents(of: link, showHidden: true))
+    }
+
     func testDirectoryListerKeepsDanglingAndLoopingLinksAsItems() throws {
         try file("normal.txt")
         try manager.createSymbolicLink(atPath: root.appendingPathComponent("dangling").path, withDestinationPath: "missing")

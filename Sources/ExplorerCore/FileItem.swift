@@ -36,7 +36,7 @@ public struct FileItem: Hashable, Identifiable, Sendable {
     public static func load(_ url: URL) throws -> FileItem {
         let url = url.standardizedFileURL
         let own = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isHiddenKey])
-        let target = own.isSymbolicLink == true ? url.resolvingSymlinksInPath() : url
+        let target = own.isSymbolicLink == true ? SymlinkLocation.resolve(url) : url
         let values = try target.resourceValues(forKeys: [
             .isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey,
             .creationDateKey, .contentTypeKey
@@ -79,7 +79,15 @@ struct SymlinkLocation {
 
     init(_ url: URL) {
         requested = url.standardizedFileURL
-        resolved = requested.resolvingSymlinksInPath()
+        resolved = Self.resolve(requested)
+    }
+
+    /// 링크를 끝까지 따라간 실제 경로. 대상이 없거나 순환이면 원래 URL.
+    /// resolvingSymlinksInPath 는 /private 를 떼어 /tmp, /var, /etc 같은 링크로 되돌려 놓으므로 쓰지 않는다.
+    static func resolve(_ url: URL) -> URL {
+        guard let pointer = realpath(url.path, nil) else { return url }
+        defer { free(pointer) }
+        return URL(fileURLWithPath: String(cString: pointer))
     }
 
     /// resolved 아래의 URL 을 requested 아래의 같은 상대 경로로 바꾼다.
