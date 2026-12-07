@@ -107,7 +107,10 @@ final class BrowserViewController: NSViewController {
         UI.pin(topStack, to: top)
         addressBar.setContentHuggingPriority(.defaultLow, for: .horizontal)
         let searchWidth = searchBox.widthAnchor.constraint(equalTo: top.widthAnchor, multiplier: 0.24)
-        searchWidth.priority = .defaultHigh
+        // Below windowSizeStayPut (500): with the 320 cap, any higher priority holds the window at
+        // 320 / 0.24 ≈ 1334 pt wide, so it cannot be widened or maximized. Above the address bar's
+        // hugging (250), so the search box still takes its share and the address bar the rest.
+        searchWidth.priority = NSLayoutConstraint.Priority(300)
         NSLayoutConstraint.activate([
             searchWidth,
             searchBox.widthAnchor.constraint(greaterThanOrEqualToConstant: 160),
