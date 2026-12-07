@@ -2,6 +2,11 @@
 # Pushing a tag like v1.4.0 runs the tests, builds the files and publishes them as a GitHub release.
 # Running it by hand from the Actions tab builds the files as workflow artifacts and publishes nothing.
 # The app's updater downloads Explorer-<version>-<arch>.zip and checks it against SHA256SUMS.txt.
+#
+# Builds are signed with the "Explorer Local Signing" certificate from the MACOS_SIGNING_P12 (base64 .p12) and
+# MACOS_SIGNING_PASSWORD secrets, so every release has the same signer: macOS keeps privacy permissions such as
+# Full Disk Access across updates, and the updater only installs builds from that signer.
+# A tag build fails without the secrets; a manual run falls back to ad-hoc signing.
 name: Release
 
 on:
@@ -62,6 +67,32 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Import the signing certificate
+        env:
+          SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          SIGNING_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
+        run: |
+          if [[ -z "$SIGNING_P12" ]]; then
+            if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+              echo "::error::MACOS_SIGNING_P12 is not set. Releases must be signed with the fixed certificate."
+              exit 1
+            fi
+            echo "::warning::No signing certificate. This build is ad-hoc signed."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$SIGNING_P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$SIGNING_PASSWORD" -T /usr/bin/codesign >/dev/null
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          # Add the keychain to the search list so scripts/build-app.sh finds the certificate by name.
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "SIGNED=1" >> "$GITHUB_ENV"
+
       - name: Build
         env:
           ARCHS: ${{ matrix.arch }}
@@ -75,6 +106,11 @@ jobs:
           [[ "$archs" == "${{ matrix.arch }}" ]] || { echo "::error::Expected ${{ matrix.arch }}, got $archs"; exit 1; }
           codesign --verify --strict "$app"
           plutil -lint "$app/Contents/Info.plist"
+          codesign -d -r- "$app" 2>&1 | grep designated
+          if [[ "${SIGNED:-}" == 1 ]]; then
+            codesign -dvv "$app" 2>&1 | grep -q "^Authority=Explorer Local Signing$" \
+              || { echo "::error::The app is not signed with Explorer Local Signing"; exit 1; }
+          fi
 
       - name: Package
         run: |
@@ -92,6 +128,10 @@ jobs:
           name: Explorer-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
+
+      - name: Remove the signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
 
   release:
     name: Publish release

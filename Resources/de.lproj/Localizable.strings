@@ -216,6 +216,7 @@
 "탐색기 %1$@ 을(를) 사용할 수 있습니다. 지금 버전은 %2$@ 입니다." = "Explorer %1$@ ist verfügbar. Du verwendest Version %2$@.";
 "내려받은 파일이 릴리스의 체크섬과 맞지 않습니다." = "Die geladene Datei stimmt nicht mit der Prüfsumme der Version überein.";
 "내려받은 앱이 올바르지 않습니다." = "Die geladene App ist ungültig.";
+"새 버전이 지금 앱과 같은 인증서로 서명되어 있지 않습니다." = "Die neue Version ist nicht mit demselben Zertifikat signiert wie diese App.";
 "업데이트를 설치할 수 없습니다." = "Das Update konnte nicht installiert werden.";
 "업데이트를 내려받는 중…" = "Update wird geladen …";
 "탐색기 %@ 을(를) 내려받고 확인하는 중입니다." = "Explorer %@ wird geladen und geprüft.";

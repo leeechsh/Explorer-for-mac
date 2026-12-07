@@ -1,10 +1,12 @@
 import AppKit
 import CryptoKit
 import ExplorerCore
+import Security
 
 /// GitHub 릴리스에서 이 Mac 에 맞는 zip 을 받아 앱을 바꿔 끼우고 다시 연다.
 /// 1. zip 과 SHA256SUMS.txt 를 받아 체크섬을 맞춰 본다.
-/// 2. 임시 폴더에 풀고, 번들 ID·버전·코드 서명을 확인한다.
+/// 2. 임시 폴더에 풀고, 번들 ID·버전·코드 서명을 확인한다. 지금 앱이 인증서로 서명돼 있으면
+///    새 앱도 같은 인증서로 서명돼 있어야 한다 (지금 앱의 지정 요구 사항을 만족해야 한다).
 /// 3. 앱이 끝나기를 기다렸다가 번들을 바꾸고 다시 여는 작은 셸 스크립트를 띄운 뒤 앱을 끝낸다.
 ///    바꾸다 실패하면 원래 앱을 되돌려 놓는다.
 @MainActor
@@ -12,6 +14,7 @@ final class Updater {
     enum Failure: LocalizedError {
         case checksumMismatch
         case invalidApp
+        case differentSigner
         case download(Error)
         case install(String)
 
@@ -19,6 +22,7 @@ final class Updater {
             switch self {
             case .checksumMismatch: return L("내려받은 파일이 릴리스의 체크섬과 맞지 않습니다.")
             case .invalidApp: return L("내려받은 앱이 올바르지 않습니다.")
+            case .differentSigner: return L("새 버전이 지금 앱과 같은 인증서로 서명되어 있지 않습니다.")
             case .download(let error): return error.localizedDescription
             case .install(let message): return message
             }
@@ -84,6 +88,7 @@ final class Updater {
         } catch {
             throw Failure.invalidApp
         }
+        guard Self.hasSameSigner(current: Bundle.main.bundleURL, new: app) else { throw Failure.differentSigner }
         return app
     }
 
@@ -102,6 +107,26 @@ final class Updater {
         } catch {
             throw Failure.download(error)
         }
+    }
+
+    /// 새 앱이 지금 앱의 지정 요구 사항(번들 ID 와 서명 인증서)을 만족하는가.
+    /// 지금 앱이 ad-hoc 서명이면 비교할 인증서가 없어 통과시킨다. 그 요구 사항은 바이너리 해시라
+    /// 어떤 새 버전도 만족할 수 없기 때문이다. 이 경우에도 체크섬과 codesign 확인은 이미 거쳤다.
+    nonisolated static func hasSameSigner(current: URL, new: URL) -> Bool {
+        var currentCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(current as CFURL, [], &currentCode) == errSecSuccess,
+              let currentCode else { return false }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(currentCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+                == errSecSuccess else { return false }
+        let certificates = (info as? [String: Any])?[kSecCodeInfoCertificates as String] as? [SecCertificate] ?? []
+        if certificates.isEmpty { return true }
+        var requirement: SecRequirement?
+        var newCode: SecStaticCode?
+        guard SecCodeCopyDesignatedRequirement(currentCode, [], &requirement) == errSecSuccess, let requirement,
+              SecStaticCodeCreateWithPath(new as CFURL, [], &newCode) == errSecSuccess, let newCode else { return false }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        return SecStaticCodeCheckValidity(newCode, flags, requirement) == errSecSuccess
     }
 
     private nonisolated func sha256(of url: URL) throws -> String {
