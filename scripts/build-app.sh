@@ -32,9 +32,17 @@ done
 printf 'APPL????' > "$CONTENTS/PkgInfo"
 plutil -lint "$CONTENTS/Info.plist" >/dev/null
 
+# 배포용 SIGN_IDENTITY 가 없으면 scripts/make-signing-cert.sh 로 만든 로컬 인증서를 쓴다.
+# 같은 인증서로 서명해야 다시 빌드해도 전체 디스크 접근 권한 같은 허용이 유지된다.
+LOCAL_IDENTITY="${LOCAL_SIGN_IDENTITY:-Explorer Local Signing}"
+LOCAL_HASH="$(security find-certificate -c "$LOCAL_IDENTITY" -Z 2>/dev/null | awk '/SHA-1 hash:/ {print $3; exit}')"
+
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
     echo "==> 서명: $SIGN_IDENTITY"
     codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp "$APP"
+elif [[ -n "$LOCAL_HASH" ]]; then
+    echo "==> 로컬 인증서 서명: $LOCAL_IDENTITY"
+    codesign --force --sign "$LOCAL_HASH" --timestamp=none "$APP"
 else
     echo "==> ad-hoc 서명"
     codesign --force --sign - --timestamp=none "$APP"
