@@ -75,7 +75,7 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
     var onTrash: (([URL]) -> Void)?
 
     private let outline = NavOutlineView()
-    private let scroll = NSScrollView()
+    private let scroll = OverlayScrollView()
     private let background = MicaView()
     private var roots: [NavNode] = []
     private let quickAccess = NavNode(.header, title: L("빠른 액세스"), url: nil)

@@ -7,11 +7,11 @@ import AppKit
 final class CommandBar: FillView {
     private weak var browser: BrowserViewController?
     private var newButton: ThemedButton!
-    private var cutButton: NSButton!
-    private var copyButton: NSButton!
-    private var pasteButton: NSButton!
-    private var renameButton: NSButton!
-    private var deleteButton: NSButton!
+    private var cutButton: ThemedButton!
+    private var copyButton: ThemedButton!
+    private var pasteButton: ThemedButton!
+    private var renameButton: ThemedButton!
+    private var deleteButton: ThemedButton!
 
     init(browser: BrowserViewController) {
         self.browser = browser
@@ -24,6 +24,7 @@ final class CommandBar: FillView {
         newButton.isAccent = true
         newButton.showsMenuIndicator = true
         newButton.horizontalPadding = 12
+        newButton.fixedHeight = Self.buttonHeight
         newButton.font = .systemFont(ofSize: Theme.Font.body, weight: .medium)
         cutButton = UI.toolButton("scissors", tip: L("잘라내기 (⌘X)"), target: browser, action: #selector(B.cut(_:)))
         copyButton = UI.toolButton("doc.on.doc", tip: L("복사 (⌘C)"), target: browser, action: #selector(B.copy(_:)))
@@ -35,10 +36,15 @@ final class CommandBar: FillView {
         let viewButton = textButton(L("보기"), symbol: "rectangle.grid.1x2", action: #selector(showViewMenu(_:)))
         let moreButton = UI.toolButton("ellipsis", tip: L("자세히 보기"), target: self, action: #selector(showMoreMenu(_:)))
 
+        // 모든 버튼은 높이 32, 아이콘 버튼은 32×32 정사각형, 버튼 사이 2, 구분선 양옆 8 로 맞춘다.
+        for button in [cutButton, copyButton, pasteButton, renameButton, deleteButton, moreButton] as [ThemedButton] {
+            button.fixedSize = NSSize(width: Self.buttonHeight, height: Self.buttonHeight)
+        }
+        for button in [sortButton, viewButton] { button.fixedHeight = Self.buttonHeight; button.horizontalPadding = 10 }
         let stack = NSStackView(views: [newButton, separator(), cutButton, copyButton, pasteButton, renameButton,
                                         deleteButton, separator(), sortButton, viewButton, separator(), moreButton])
         stack.orientation = .horizontal
-        stack.spacing = Theme.Space.xs
+        stack.spacing = 2
         stack.edgeInsets = NSEdgeInsets(top: 0, left: Theme.Space.m, bottom: 0, right: Theme.Space.m)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
@@ -50,6 +56,8 @@ final class CommandBar: FillView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    static let buttonHeight: CGFloat = 32
 
     private func textButton(_ title: String, symbol: String, action: Selector) -> ThemedButton {
         let button = ThemedButton(title: title, symbol: Theme.commandSymbol(symbol, title), target: self, action: action)
@@ -66,7 +74,7 @@ final class CommandBar: FillView {
         holder.translatesAutoresizingMaskIntoConstraints = false
         holder.addSubview(line)
         NSLayoutConstraint.activate([
-            holder.widthAnchor.constraint(equalToConstant: Theme.Space.s + 1),
+            holder.widthAnchor.constraint(equalToConstant: Theme.Space.s * 2 - 4 + 1),
             holder.heightAnchor.constraint(equalToConstant: 20),
             line.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
             line.centerYAnchor.constraint(equalTo: holder.centerYAnchor),

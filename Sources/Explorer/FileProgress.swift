@@ -283,7 +283,7 @@ final class FileProgressCenter {
 final class ProgressPanelController: NSWindowController, NSWindowDelegate {
     var onDismiss: (() -> Void)?
     private let stack = NSStackView()
-    private let scroll = NSScrollView()
+    private let scroll = OverlayScrollView()
     private let footer = UI.label("", size: Theme.Font.secondary, color: Theme.secondaryText)
     private var rows: [ObjectIdentifier: ProgressRowView] = [:]
     private var placed = false

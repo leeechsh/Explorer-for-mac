@@ -294,6 +294,7 @@ final class RenameEditor: NSObject, NSTextFieldDelegate {
 
     func begin() {
         field.stringValue = original
+        (field.superview as? NameCellView)?.isRenaming = true
         field.isEditable = true
         field.isSelectable = true
         field.drawsBackground = true
@@ -332,6 +333,7 @@ final class RenameEditor: NSObject, NSTextFieldDelegate {
         field.isEditable = false
         field.drawsBackground = false
         field.stringValue = original
+        (field.superview as? NameCellView)?.isRenaming = false
         onEnd?()
         guard commit, !text.isEmpty, text != original else { return }
         let newName = text + hiddenExtension

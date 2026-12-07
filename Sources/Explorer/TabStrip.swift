@@ -18,10 +18,11 @@ final class TabStripView: NSView {
     /// 신호등 버튼이 차지하는 왼쪽 폭.
     static let trafficLightInset: CGFloat = 84
     private static let tabTop: CGFloat = 6
-    private static let maxTabWidth: CGFloat = 240
+    /// Chrome·Safari 와 비슷하게 탭 하나가 너무 넓어지지 않게 한다.
+    private static let maxTabWidth: CGFloat = 200
     private static let minTabWidth: CGFloat = 72
     /// 활성 탭은 닫기 버튼이 늘 보이므로 이름이 몇 글자 보이도록 더 넓게 둔다.
-    private static let minSelectedTabWidth: CGFloat = 128
+    private static let minSelectedTabWidth: CGFloat = 120
     private static let plusWidth: CGFloat = 36
     private static let arrowWidth: CGFloat = 28
 
@@ -111,7 +112,7 @@ final class TabStripView: NSView {
 
     /// 탭이 보이는 영역. 넘치는 탭은 이 밖으로 잘린다. 활성 탭 아래 양끝의 휜 부분만큼 왼쪽을 더 둔다.
     private var tabArea: NSRect {
-        NSRect(x: tabsStart - 6, y: 0, width: availableWidth + 8, height: bounds.height)
+        NSRect(x: tabsStart - 10, y: 0, width: availableWidth + 16, height: bounds.height)
     }
 
     private func tabRect(_ index: Int) -> NSRect {
@@ -238,17 +239,22 @@ final class TabStripView: NSView {
         let rect = tabRect(index)
         let selected = index == selectedIndex
         if selected {
+            // 테두리 대신 옅은 그림자로 떠 보이게 하고, 아래쪽은 도구 영역과 같은 색으로 이어 붙인다.
             let path = Self.activeTabPath(rect)
-            Theme.toolbarBackground.setFill()
+            NSGraphicsContext.saveGraphicsState()
+            let shadow = NSShadow()
+            shadow.shadowBlurRadius = 3
+            shadow.shadowOffset = NSSize(width: 0, height: 0)
+            shadow.shadowColor = Theme.dynamic(light: NSColor(white: 0, alpha: 0.10), dark: NSColor(white: 0, alpha: 0.45))
+            shadow.set()
+            Theme.Surface.toolbar.setFill()
             path.fill()
-            Theme.divider.setStroke()
-            path.lineWidth = 1
-            path.stroke()
+            NSGraphicsContext.restoreGraphicsState()
         } else {
             if hovered == .tab(index) || hovered == .close(index) || pressed == .tab(index) {
-                let fill = NSBezierPath(roundedRect: rect.insetBy(dx: 2, dy: 3).offsetBy(dx: 0, dy: -3),
+                let fill = NSBezierPath(roundedRect: rect.insetBy(dx: 3, dy: 4).offsetBy(dx: 0, dy: -3),
                                         xRadius: Theme.Radius.control, yRadius: Theme.Radius.control)
-                Theme.hoverFill.setFill()
+                Theme.Surface.toolbar.withAlphaComponent(0.6).setFill()
                 fill.fill()
             } else if index + 1 != selectedIndex, index + 1 < tabs.count,
                       hovered != .tab(index + 1), hovered != .close(index + 1) {
@@ -267,7 +273,7 @@ final class TabStripView: NSView {
         let textRight = close ? closeRect(index).minX - 4 : rect.maxX - 10
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
-        let color = selected ? Theme.primaryText : Theme.primaryText.withAlphaComponent(0.78)
+        let color = selected ? Theme.primaryText : Theme.secondaryText
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: Theme.Font.secondary, weight: selected ? .medium : .regular),
             .foregroundColor: active ? color : Theme.secondaryText, .paragraphStyle: style,
@@ -290,7 +296,7 @@ final class TabStripView: NSView {
 
     /// 위 모서리는 둥글고 아래 양끝은 바깥으로 휘어 도구 영역과 이어지는 활성 탭 모양.
     private static func activeTabPath(_ rect: NSRect) -> NSBezierPath {
-        let r = Theme.Radius.card, flare: CGFloat = 6
+        let r = Theme.Radius.card, flare: CGFloat = 8
         let path = NSBezierPath()
         path.move(to: NSPoint(x: rect.minX - flare, y: rect.maxY))
         path.curve(to: NSPoint(x: rect.minX, y: rect.maxY - flare),

@@ -7,11 +7,28 @@ enum Theme {
     // MARK: 색
 
     static let accent = dynamic(light: hex(0x005FB8), dark: hex(0x60CDFF))
-    static let windowBackground = dynamic(light: hex(0xF3F3F3), dark: hex(0x202020))
-    static let toolbarBackground = dynamic(light: hex(0xF9F9F9), dark: hex(0x2C2C2C))
-    /// 탭 줄 바탕. 도구 영역과 대비가 분명하도록 windowBackground 보다 한 단계 진하다 (DESIGN 6장).
-    static let tabStripBackground = dynamic(light: hex(0xE8E8E8), dark: hex(0x1B1B1B))
-    static let contentBackground = dynamic(light: hex(0xFFFFFF), dark: hex(0x191919))
+    /// 표면(Surface) 체계. 바깥 틀에서 안쪽 내용으로 갈수록 한 단계씩 밝아진다(다크에서는 내용이 가장 깊다).
+    /// chrome(탭 줄, 제목 표시줄) → sidebar(탐색 창) → toolbar(활성 탭, 주소 줄, 명령 모음) → content(파일 목록).
+    /// 이웃한 두 표면의 밝기 차이는 2~4% 로 둬 경계선 없이도 층이 보이게 한다.
+    @MainActor
+    enum Surface {
+        static let chrome = dynamic(light: hex(0xE9EAEC), dark: hex(0x1A1A1C))
+        static let sidebar = dynamic(light: hex(0xF1F2F4), dark: hex(0x222224))
+        static let toolbar = dynamic(light: hex(0xF8F8FA), dark: hex(0x2A2A2C))
+        static let content = dynamic(light: hex(0xFFFFFF), dark: hex(0x1D1D1F))
+        /// 주소 상자, 검색 상자. 라이트는 내용과 같은 흰색, 다크는 도구 영역보다 한 단계 깊다.
+        static let field = dynamic(light: hex(0xFFFFFF), dark: hex(0x1F1F21))
+        /// 대화상자 안의 카드, 진행 창처럼 내용 위에 뜬 면.
+        static let raised = dynamic(light: hex(0xF8F8FA), dark: hex(0x2C2C2E))
+    }
+
+    static let windowBackground = Surface.sidebar
+    static let toolbarBackground = Surface.toolbar
+    static let tabStripBackground = Surface.chrome
+    static let contentBackground = Surface.content
+    /// 입력 상자 테두리. 평소, 마우스를 올렸을 때, 입력 중(accent) 세 단계 (DESIGN 2장).
+    static let fieldBorder = dynamic(light: NSColor(white: 0, alpha: 0.10), dark: NSColor(white: 1, alpha: 0.09))
+    static let fieldBorderHover = dynamic(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.16))
     static let hoverFill = dynamic(light: NSColor(white: 0, alpha: 0.04), dark: NSColor(white: 1, alpha: 0.06))
     /// 누르고 있는 버튼. hoverFill 보다 한 단계 진하다.
     static let pressedFill = dynamic(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.10))
@@ -23,10 +40,9 @@ enum Theme {
     static let primaryText = dynamic(light: hex(0x1A1A1A), dark: hex(0xF3F3F3))
     static let secondaryText = dynamic(light: hex(0x5D5D5D), dark: hex(0xA0A0A0))
     static let divider = dynamic(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.08))
-    /// 비활성 명령 아이콘·글자의 불투명도 (DESIGN 6장).
-    static let disabledAlpha: CGFloat = 0.3
-    /// 주소 상자·검색 상자 바탕. 도구 영역보다 한 단계 밝다(다크에서는 어둡다).
-    static let fieldBackground = dynamic(light: hex(0xFFFFFF), dark: hex(0x1F1F1F))
+    /// 비활성 명령 아이콘·글자의 불투명도. 0.3 은 바탕에 묻혀 모양을 알아보기 어려웠다.
+    static let disabledAlpha: CGFloat = 0.42
+    static let fieldBackground = Surface.field
     static let folderBody = hex(0xFFC83D)
     static let folderTab = hex(0xE8A82A)
     static let driveCritical = hex(0xC42B1C)
@@ -99,8 +115,9 @@ enum Theme {
             let accentColor = isDark(appearance) ? hex(0x60CDFF) : hex(0x005FB8)
             return base.blended(withFraction: 0.35, of: accentColor) ?? base
         }
+        // 계층형은 보조 층이 옅어 비활성(불투명도 낮춤)일 때 거의 사라진다. 한 색 팔레트로 그린다.
         let config = NSImage.SymbolConfiguration(pointSize: size, weight: .regular)
-            .applying(NSImage.SymbolConfiguration(hierarchicalColor: tint))
+            .applying(NSImage.SymbolConfiguration(paletteColors: [tint]))
         let image = NSImage(systemSymbolName: name, accessibilityDescription: label) ?? NSImage()
         return image.withSymbolConfiguration(config) ?? image
     }
@@ -249,6 +266,84 @@ enum FolderIcon {
     }
 }
 
+// MARK: - 입력 상자 테두리
+
+@MainActor
+enum FieldStyle {
+    /// 주소 상자와 검색 상자가 함께 쓰는 바탕·테두리. 입력 중이면 accent 1.5pt.
+    static func apply(to view: NSView, focused: Bool, hovered: Bool) {
+        guard let layer = view.layer else { return }
+        layer.cornerRadius = Theme.Radius.control
+        layer.backgroundColor = Theme.cg(Theme.Surface.field, in: view)
+        let border = focused ? Theme.accent : hovered ? Theme.fieldBorderHover : Theme.fieldBorder
+        layer.borderColor = Theme.cg(border, in: view)
+        layer.borderWidth = focused ? 1.5 : 1
+    }
+}
+
+// MARK: - 스크롤 막대
+
+/// 가는 overlay 스크롤 막대. 평소 6pt, 마우스를 올리면 9pt 로 굵어진다. 홈(track)은 그리지 않는다.
+/// 시스템 설정이 "항상 표시" 여도 내용 위에 겹쳐 떠서 자리를 차지하지 않는다.
+@MainActor
+final class ThinScroller: NSScroller {
+    override class var isCompatibleWithOverlayScrollers: Bool { true }
+    private var isHovered = false { didSet { if isHovered != oldValue { needsDisplay = true } } }
+
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+
+    override func drawKnob() {
+        var rect = rect(for: .knob)
+        guard !rect.isEmpty else { return }
+        let vertical = bounds.height > bounds.width
+        let thickness: CGFloat = isHovered ? 9 : 6
+        if vertical {
+            rect = NSRect(x: bounds.maxX - thickness - 2, y: rect.minY + 2, width: thickness, height: rect.height - 4)
+        } else {
+            rect = NSRect(x: rect.minX + 2, y: bounds.maxY - thickness - 2, width: rect.width - 4, height: thickness)
+        }
+        let color = Theme.dynamic(light: NSColor(white: 0, alpha: isHovered ? 0.45 : 0.32),
+                                  dark: NSColor(white: 1, alpha: isHovered ? 0.50 : 0.36))
+        color.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: thickness / 2, yRadius: thickness / 2).fill()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); isHovered = true }
+    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); isHovered = false }
+}
+
+/// 시스템 설정이 바뀌어도 overlay 를 유지하는 스크롤 보기.
+@MainActor
+final class OverlayScrollView: NSScrollView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        verticalScroller = ThinScroller()
+        horizontalScroller = ThinScroller()
+        scrollerStyle = .overlay
+        autohidesScrollers = true
+        NotificationCenter.default.addObserver(self, selector: #selector(styleChanged(_:)),
+                                               name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    @objc private func styleChanged(_ note: Notification) {
+        DispatchQueue.main.async { [weak self] in self?.scrollerStyle = .overlay }
+    }
+
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        set { super.scrollerStyle = .overlay }
+    }
+}
+
 // MARK: - 재질
 
 /// 탭 줄과 탐색 창의 Mica 느낌 바탕: 창 뒤 반투명 재질 위에 windowBackground 를 옅게 덮는다.
@@ -325,6 +420,8 @@ class ThemedButton: NSButton {
     private var isHovered = false { didSet { needsDisplay = true } }
     var horizontalPadding: CGFloat = 8 { didSet { invalidateIntrinsicContentSize() } }
     var fixedSize: NSSize? { didSet { invalidateIntrinsicContentSize() } }
+    /// 폭은 내용에 맞추고 높이만 고정한다.
+    var fixedHeight: CGFloat? { didSet { invalidateIntrinsicContentSize() } }
 
     convenience init(symbol: NSImage, tip: String, target: AnyObject?, action: Selector?) {
         self.init(frame: .zero)
@@ -374,7 +471,7 @@ class ThemedButton: NSButton {
             width += (title as NSString).size(withAttributes: [.font: font ?? .systemFont(ofSize: 13)]).width.rounded(.up)
         }
         if showsMenuIndicator { width += 14 }
-        return NSSize(width: max(width, 28), height: 30)
+        return NSSize(width: max(width, 28), height: fixedHeight ?? 30)
     }
 
     override func updateTrackingAreas() {

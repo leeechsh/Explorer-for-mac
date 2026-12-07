@@ -42,43 +42,58 @@ enum CloudStatusStyle {
     }
 }
 
-/// 자세히 보기의 "상태" 열 셀: 상태 기호와, 공유 항목이면 사람 기호.
-final class CloudStatusCellView: NSTableCellView {
+/// 자세히 보기 이름 바로 뒤에 붙는 동기화 상태 표시: 상태 기호와, 공유 항목이면 사람 기호 (Finder 와 같은 자리).
+/// 상태가 없으면 숨어서 폭을 차지하지 않는다.
+final class CloudStatusBadge: NSStackView {
     private let stateImage = NSImageView()
     private let sharedImage = NSImageView()
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        let stack = NSStackView(views: [stateImage, sharedImage])
-        stack.orientation = .horizontal
-        stack.spacing = 4
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+    init() {
+        super.init(frame: .zero)
+        orientation = .horizontal
+        spacing = 3
+        detachesHiddenViews = true
+        translatesAutoresizingMaskIntoConstraints = false
+        setHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.required, for: .horizontal)
         for image in [stateImage, sharedImage] {
             image.imageScaling = .scaleProportionallyDown
             image.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
-                image.widthAnchor.constraint(equalToConstant: 16),
-                image.heightAnchor.constraint(equalToConstant: 16),
+                image.widthAnchor.constraint(equalToConstant: 14),
+                image.heightAnchor.constraint(equalToConstant: 14),
             ])
+            addArrangedSubview(image)
         }
-        sharedImage.image = Theme.symbol("person.2", L("공유됨"), size: 11)
+        sharedImage.image = Theme.symbol("person.2", L("공유됨"), size: 10)
         sharedImage.contentTintColor = Theme.secondaryText
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
+        configure(nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(_ status: CloudStatus?) {
         let symbol = status.flatMap { CloudStatusStyle.symbol(for: $0.state) }
-        stateImage.image = symbol.map { Theme.symbol($0.name, nil, size: 13) }
+        stateImage.image = symbol.map { Theme.symbol($0.name, nil, size: 12) }
         stateImage.contentTintColor = symbol?.color
         stateImage.isHidden = symbol == nil
         sharedImage.isHidden = status?.isShared != true
+        isHidden = stateImage.isHidden && sharedImage.isHidden
         toolTip = status.map(CloudStatusStyle.description)
+        setAccessibilityElement(!isHidden)
         setAccessibilityLabel(toolTip)
+    }
+}
+
+/// 이름 열 셀: 파일 아이콘, 이름, 동기화 상태.
+final class NameCellView: NSTableCellView {
+    let statusBadge = CloudStatusBadge()
+    /// 이름 바꾸기 중에는 입력 칸이 셀 끝까지 넓어지고 상태 기호는 숨는다.
+    var fillConstraint: NSLayoutConstraint?
+    var isRenaming = false {
+        didSet {
+            fillConstraint?.isActive = isRenaming
+            statusBadge.alphaValue = isRenaming ? 0 : 1
+        }
     }
 }

@@ -72,12 +72,22 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         updateColors()
     }
 
-    /// 평소에는 바탕색만, 편집 중에는 강조색 테두리 (DESIGN 2장 accent: 포커스 테두리).
+    /// 검색 상자와 같은 테두리: 평소, 마우스를 올렸을 때, 편집 중 accent (DESIGN 2장).
+    private var isHovered = false { didSet { if isHovered != oldValue { updateColors() } } }
+
     private func updateColors() {
-        layer?.backgroundColor = Theme.cg(Theme.fieldBackground, in: self)
-        layer?.borderColor = Theme.cg(isEditing ? Theme.accent : Theme.divider, in: self)
-        layer?.borderWidth = isEditing ? 1.5 : 1
+        FieldStyle.apply(to: self, focused: isEditing, hovered: isHovered)
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
 
     // MARK: 경로 버튼
 
@@ -305,6 +315,7 @@ final class SearchBox: NSView {
         field.onFocusChange = { [weak self] focused in
             self?.isFocused = focused
             self?.updateColors()
+            self?.updateWidth()
         }
         updateColors()
     }
@@ -321,10 +332,57 @@ final class SearchBox: NSView {
         window?.makeFirstResponder(field)
     }
 
+    private var isHovered = false { didSet { if isHovered != oldValue { updateColors() } } }
+
     private func updateColors() {
-        layer?.backgroundColor = Theme.cg(Theme.fieldBackground, in: self)
-        layer?.borderColor = Theme.cg(isFocused ? Theme.accent : Theme.divider, in: self)
-        layer?.borderWidth = isFocused ? 1.5 : 1
+        FieldStyle.apply(to: self, focused: isFocused, hovered: isHovered)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+                                       owner: self, userInfo: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+
+    // MARK: 폭
+
+    /// 평소에는 주소 줄 폭의 22% (180~280), 입력 중이거나 검색어가 있으면 34% (240~400) 로 넓어진다.
+    /// 우선순위는 windowSizeStayPut(500) 아래, 주소 상자 hugging(250) 위다. 높으면 창이 넓어지지 못한다.
+    private var compactWidth: [NSLayoutConstraint] = []
+    private var expandedWidth: [NSLayoutConstraint] = []
+
+    func installWidth(relativeTo row: NSView) {
+        func set(_ ratio: CGFloat, _ min: CGFloat, _ max: CGFloat) -> [NSLayoutConstraint] {
+            let share = widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: ratio)
+            share.priority = NSLayoutConstraint.Priority(300)
+            return [share, widthAnchor.constraint(greaterThanOrEqualToConstant: min),
+                    widthAnchor.constraint(lessThanOrEqualToConstant: max)]
+        }
+        compactWidth = set(0.22, 180, 280)
+        expandedWidth = set(0.34, 240, 400)
+        NSLayoutConstraint.activate(compactWidth)
+    }
+
+    private var isExpanded = false {
+        didSet {
+            guard isExpanded != oldValue, !compactWidth.isEmpty else { return }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.allowsImplicitAnimation = true
+                NSLayoutConstraint.deactivate(isExpanded ? compactWidth : expandedWidth)
+                NSLayoutConstraint.activate(isExpanded ? expandedWidth : compactWidth)
+                superview?.layoutSubtreeIfNeeded()
+            }
+        }
+    }
+
+    /// 검색어가 바뀌거나 입력을 끝냈을 때 부른다.
+    func updateWidth() {
+        isExpanded = isFocused || !field.stringValue.isEmpty
     }
 }
 

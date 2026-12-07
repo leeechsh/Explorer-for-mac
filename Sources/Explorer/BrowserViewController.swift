@@ -108,16 +108,7 @@ final class BrowserViewController: NSViewController {
         topStack.edgeInsets = NSEdgeInsets(top: 0, left: Theme.Space.m, bottom: 0, right: Theme.Space.m)
         UI.pin(topStack, to: top)
         addressBar.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let searchWidth = searchBox.widthAnchor.constraint(equalTo: top.widthAnchor, multiplier: 0.24)
-        // Below windowSizeStayPut (500): with the 320 cap, any higher priority holds the window at
-        // 320 / 0.24 ≈ 1334 pt wide, so it cannot be widened or maximized. Above the address bar's
-        // hugging (250), so the search box still takes its share and the address bar the rest.
-        searchWidth.priority = NSLayoutConstraint.Priority(300)
-        NSLayoutConstraint.activate([
-            searchWidth,
-            searchBox.widthAnchor.constraint(greaterThanOrEqualToConstant: 160),
-            searchBox.widthAnchor.constraint(lessThanOrEqualToConstant: 320),
-        ])
+        searchBox.installWidth(relativeTo: top)
 
         splitView.isVertical = true
         splitView.dividerStyle = .thin
@@ -420,6 +411,7 @@ final class BrowserViewController: NSViewController {
 
     @objc private func searchFieldChanged(_ sender: NSSearchField) {
         let query = sender.stringValue.trimmingCharacters(in: .whitespaces)
+        searchBox.updateWidth()
         if query.isEmpty {
             if isSearching { endSearch() }
         } else {
@@ -532,7 +524,7 @@ final class BrowserViewController: NSViewController {
     // MARK: 클라우드 동기화 상태
 
     /// 클라우드 폴더에서만 "지금 다운로드"·"공간 확보"를 메뉴에 넣는다.
-    var showsCloudActions: Bool { fileList.showsStatusColumn && !isThisMac }
+    var showsCloudActions: Bool { fileList.showsCloudStatus && !isThisMac }
 
     /// 선택에 내려받을 것이 있는가. 상태를 아직 못 읽은 항목은 있다고 본다.
     var canDownloadSelection: Bool {
@@ -631,7 +623,7 @@ final class BrowserViewController: NSViewController {
             stopCloudStatus(clear: true)
             return
         }
-        fileList.showsStatusColumn = true
+        fileList.showsCloudStatus = true
         fileList.retainCloudStatuses(for: Set(rawItems.map(\.url)))
         loadCloudStatus(fileList.urlsVisibleFirst)
     }
@@ -674,7 +666,7 @@ final class BrowserViewController: NSViewController {
         if clear {
             requestedDownloads = [:]
             fileList.clearCloudStatuses()
-            fileList.showsStatusColumn = false
+            fileList.showsCloudStatus = false
         }
     }
 
@@ -693,7 +685,7 @@ final class BrowserViewController: NSViewController {
         searchQuery = nil
         fileList.showsFolderColumn = false
         statusBar.setActivity(nil)
-        if clearField { searchField.stringValue = "" }
+        if clearField { searchField.stringValue = ""; searchBox.updateWidth() }
     }
 
     // MARK: 화면 갱신

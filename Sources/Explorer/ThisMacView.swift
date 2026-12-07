@@ -5,7 +5,7 @@ import ExplorerCore
 @MainActor
 final class ThisMacView: NSView {
     var onOpen: ((URL) -> Void)?
-    private let scroll = NSScrollView()
+    private let scroll = OverlayScrollView()
     private let content = FlippedView()
     private let stack = NSStackView()
     private(set) var itemCount = 0
