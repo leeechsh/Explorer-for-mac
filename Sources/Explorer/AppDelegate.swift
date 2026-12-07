@@ -19,9 +19,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         (NSApp.keyWindow ?? NSApp.mainWindow)?.activeBrowser
     }
 
+    private var memoryPressureSource: DispatchSourceMemoryPressure?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 탭은 자체 탭 줄로 만든다. macOS 창 탭은 끈다.
         NSWindow.allowsAutomaticWindowTabbing = false
+        // 시스템 메모리가 부족해지면 모든 창의 숨은 탭을 바로 풀어 놓는다.
+        let pressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        pressure.setEventHandler {
+            MainActor.assumeIsolated {
+                for window in NSApp.windows { window.browserTabs?.hibernateHiddenTabs() }
+            }
+        }
+        pressure.resume()
+        memoryPressureSource = pressure
         AppState.shared.applyTheme()
         NSApp.mainMenu = MainMenu.build()
         GlobalKeyHandler.install()

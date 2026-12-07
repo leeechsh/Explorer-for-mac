@@ -382,6 +382,20 @@ final class FileListController: NSObject {
         }
     }
 
+    // MARK: 스크롤 위치
+
+    /// 보이는 보기의 스크롤 위치. 풀어 놓은 탭을 되살릴 때 쓴다.
+    var scrollOrigin: NSPoint {
+        (mode == .details ? tableScroll : collectionScroll).contentView.bounds.origin
+    }
+
+    func scroll(to origin: NSPoint) {
+        let scroll = mode == .details ? tableScroll : collectionScroll
+        scroll.documentView?.layoutSubtreeIfNeeded()
+        scroll.contentView.scroll(to: origin)
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
     // MARK: 클라우드 동기화 상태
 
     /// 보이는 항목을 앞에 둔 URL. 큰 폴더에서 화면에 있는 상태부터 채운다.

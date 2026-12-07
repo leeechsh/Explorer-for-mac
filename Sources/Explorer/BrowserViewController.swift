@@ -48,22 +48,22 @@ final class BrowserViewController: NSViewController {
     /// 탐색 창 기본 폭. Finder 사이드바와 비슷하게 좁게 둔다.
     static let defaultNavWidth: CGFloat = 190
 
-    // 화면 요소
+    // 화면 요소. 모두 lazy 다: 풀어 놓은 탭(화면을 아직 만들지 않은 컨트롤러)은 이것들을 만들지 않아야 가볍다.
     private lazy var backButton = UI.circleButton("arrow.left", tip: L("뒤로 (⌘[)"), target: self, action: #selector(goBack(_:)))
     private lazy var forwardButton = UI.circleButton("arrow.right", tip: L("앞으로 (⌘])"), target: self, action: #selector(goForward(_:)))
     private lazy var upButton = UI.circleButton("arrow.up", tip: L("상위 폴더 (⌥↑)"), target: self, action: #selector(goUp(_:)))
     private lazy var refreshButton = UI.circleButton("arrow.clockwise", tip: L("새로 고침 (F5)"), target: self, action: #selector(refresh(_:)))
-    let addressBar = AddressBar()
-    let searchField = ThemedSearchField()
+    private(set) lazy var addressBar = AddressBar()
+    private(set) lazy var searchField = ThemedSearchField()
     private lazy var searchBox = SearchBox(field: searchField)
     private(set) lazy var commandBar = CommandBar(browser: self)
-    let navPane = NavigationPane()
-    let fileList = FileListController()
-    let thisMacView = ThisMacView()
-    let previewPane = PreviewPane()
-    let statusBar = StatusBar()
-    private let splitView = ThemedSplitView()
-    private let centerContainer = FillView(Theme.contentBackground)
+    private(set) lazy var navPane = NavigationPane()
+    private(set) lazy var fileList = FileListController()
+    private(set) lazy var thisMacView = ThisMacView()
+    private(set) lazy var previewPane = PreviewPane()
+    private(set) lazy var statusBar = StatusBar()
+    private lazy var splitView = ThemedSplitView()
+    private lazy var centerContainer = FillView(Theme.contentBackground)
 
     /// 탭 이름·아이콘·창 제목이 바뀌었다. 탭 관리자가 탭 줄을 다시 그린다.
     var onChromeChange: ((BrowserViewController) -> Void)?
@@ -79,6 +79,51 @@ final class BrowserViewController: NSViewController {
     init(url: URL) {
         history = NavigationHistory(start: Location.isThisMac(url) ? url : url.standardizedFileURL)
         super.init(nibName: nil, bundle: nil)
+    }
+
+    // MARK: 숨은 탭 풀어 놓기
+
+    /// 오래 숨어 있던 탭을 풀어 놓았다가 다시 고를 때 되살리는 상태. 화면은 고를 때 새로 만든다.
+    struct Snapshot {
+        let history: NavigationHistory
+        let sortOrder: ExplorerCore.SortOrder
+        let viewMode: ViewMode
+        let previewVisible: Bool
+        let navWidth: CGFloat
+        let selection: [URL]
+        let scrollOrigin: NSPoint
+        let tabTitle: String
+        let tabIcon: NSImage
+        let tabToolTip: String
+        let windowTitle: String
+    }
+
+    /// 풀어 놓은 탭 자리. 화면을 처음 만들 때 이 상태를 되살린다.
+    private var restoring: Snapshot?
+    /// 다시 읽은 목록에 되살릴 스크롤 위치.
+    private var pendingScrollOrigin: NSPoint?
+
+    convenience init(restoring snapshot: Snapshot) {
+        self.init(url: snapshot.history.current)
+        history = snapshot.history
+        sortOrder = snapshot.sortOrder
+        tabTitle = snapshot.tabTitle
+        tabIcon = snapshot.tabIcon
+        tabToolTip = snapshot.tabToolTip
+        windowTitle = snapshot.windowTitle
+        restoring = snapshot
+    }
+
+    /// 화면을 버려도 잃는 것이 없는가. 검색 결과, 편집 중인 주소·이름, 다운로드 추적은 되살릴 수 없어 그대로 둔다.
+    var canHibernate: Bool {
+        isViewLoaded && !isClosed && view.window == nil && !isSearching && savedAddressDraft == nil
+            && requestedDownloads.isEmpty && !fileList.isRenaming
+    }
+
+    func snapshot() -> Snapshot {
+        Snapshot(history: history, sortOrder: sortOrder, viewMode: viewMode, previewVisible: previewVisible,
+                 navWidth: navPane.frame.width, selection: fileList.selectedURLs, scrollOrigin: fileList.scrollOrigin,
+                 tabTitle: tabTitle, tabIcon: tabIcon, tabToolTip: tabToolTip, windowTitle: windowTitle)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -178,15 +223,31 @@ final class BrowserViewController: NSViewController {
         center.addObserver(self, selector: #selector(volumesDidChange(_:)), name: AppState.volumesChanged, object: nil)
         center.addObserver(self, selector: #selector(filesDidChange(_:)), name: AppState.filesChanged, object: nil)
 
-        didChangeLocation(selecting: [])
+        if let restoring {
+            setViewMode(restoring.viewMode)
+            pendingScrollOrigin = restoring.scrollOrigin
+            didChangeLocation(selecting: restoring.selection)
+        } else {
+            didChangeLocation(selecting: [])
+        }
     }
 
     override func viewDidAppear() {
         super.viewDidAppear()
         if !didLayoutSplit {
             didLayoutSplit = true
-            if navPane.frame.width < 150 { splitView.setPosition(Self.defaultNavWidth, ofDividerAt: 0) }
+            // 풀어 놓았던 탭은 화면을 방금 만들어 아직 배치 전이다. 폭을 정하기 전에 먼저 배치한다.
+            (view.superview ?? view).layoutSubtreeIfNeeded()
+            // 풀어 놓았던 탭은 창 밖에서 좁게 배치된 폭이 아니라 원래 폭으로 되돌린다.
+            if let width = restoring?.navWidth, width >= 150 {
+                splitView.setPosition(width, ofDividerAt: 0)
+            } else if navPane.frame.width < 150 {
+                splitView.setPosition(Self.defaultNavWidth, ofDividerAt: 0)
+            }
             fileList.focus()
+            // 미리 보기 창은 분할 보기 폭이 정해진 뒤에 연다.
+            if restoring?.previewVisible == true { setPreviewVisible(true) }
+            restoring = nil
         }
         updateChrome()
     }
@@ -197,6 +258,8 @@ final class BrowserViewController: NSViewController {
     /// 창이 닫힐 때 백그라운드 작업과 감시를 멈춘다.
     func tearDown() {
         isClosed = true
+        // 화면을 만들지 않은 탭(풀어 놓은 탭)은 정리할 것이 없다. 여기서 화면 요소를 부르면 새로 만들어 버린다.
+        guard isViewLoaded else { return }
         if let deniedObserver { NotificationCenter.default.removeObserver(deniedObserver) }
         deniedObserver = nil
         search?.cancel()
@@ -415,6 +478,10 @@ final class BrowserViewController: NSViewController {
             case .success(let items):
                 self.rawItems = items
                 self.applyItems(selecting: selecting)
+                if let origin = self.pendingScrollOrigin {
+                    self.pendingScrollOrigin = nil
+                    self.fileList.scroll(to: origin)
+                }
                 self.fileList.showMessage(items.isEmpty ? L("이 폴더는 비어 있습니다.") : nil)
                 if let rename { self.fileList.beginRename(rename) }
                 self.startCloudStatus()

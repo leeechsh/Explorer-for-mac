@@ -195,7 +195,9 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
     func detach(_ browser: BrowserViewController) {
         guard let index = browsers.firstIndex(where: { $0 === browser }) else { return }
         let wasSelected = index == selectedIndex
-        browser.view.removeFromSuperview()
+        cancelHibernation(of: browser)
+        // 풀어 놓은 탭은 화면이 없다. view 를 부르면 화면을 새로 만든다.
+        browser.viewIfLoaded?.removeFromSuperview()
         browser.removeFromParent()
         browser.onChromeChange = nil
         browsers.remove(at: index)
@@ -228,6 +230,8 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
     func tearDownAll() {
         guard !isClosed else { return }
         isClosed = true
+        for timer in hibernationTimers.values { timer.invalidate() }
+        hibernationTimers = [:]
         for browser in browsers { browser.tearDown() }
     }
 
@@ -262,11 +266,71 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         guard isViewLoaded else { return }
         for subview in container.subviews { subview.removeFromSuperview() }
         reloadStrip()
+        scheduleHibernation()
         guard let browser = selectedBrowser else { return }
         UI.pin(browser.view, to: container)
         updateWindowTitle()
         guard focus, view.window != nil else { return }
         browser.restoreFocus()
+    }
+
+    // MARK: 숨은 탭 풀어 놓기
+
+    /// 숨은 탭은 이만큼 지나면 화면과 목록을 버리고 상태만 남긴다. 그 안에 돌아오면 바로 보인다.
+    /// 시험할 때는 `-TabHibernationDelay 초` 로 줄일 수 있다.
+    static var hibernationDelay: TimeInterval {
+        let override = UserDefaults.standard.double(forKey: "TabHibernationDelay")
+        return override > 0 ? override : 30
+    }
+    private var hibernationTimers: [ObjectIdentifier: Timer] = [:]
+
+    /// 고른 탭의 예약은 지우고, 숨은 탭 중 화면이 있는 것은 풀어 놓기를 예약한다.
+    private func scheduleHibernation() {
+        guard !isClosed else { return }
+        for browser in browsers {
+            let id = ObjectIdentifier(browser)
+            if browser === selectedBrowser {
+                cancelHibernation(of: browser)
+            } else if browser.isViewLoaded, hibernationTimers[id] == nil {
+                hibernationTimers[id] = Timer.scheduledTimer(withTimeInterval: Self.hibernationDelay, repeats: false) {
+                    [weak self, weak browser] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, let browser else { return }
+                        self.hibernationTimers[ObjectIdentifier(browser)] = nil
+                        self.hibernate(browser)
+                    }
+                }
+            }
+        }
+    }
+
+    private func cancelHibernation(of browser: BrowserViewController) {
+        hibernationTimers.removeValue(forKey: ObjectIdentifier(browser))?.invalidate()
+    }
+
+    /// 숨은 탭을 상태만 든 새 컨트롤러로 바꾼다. 탭 줄의 이름·아이콘은 그대로이고, 고르면 화면을 새로 만들어
+    /// 같은 폴더·기록·정렬·보기·선택·스크롤 위치로 되살린다. 지금 할 수 없는 탭(검색 중 등)은 나중에 다시 본다.
+    private func hibernate(_ browser: BrowserViewController) {
+        guard !isClosed, let index = browsers.firstIndex(where: { $0 === browser }), index != selectedIndex else { return }
+        guard browser.canHibernate else {
+            scheduleHibernation()
+            return
+        }
+        let replacement = BrowserViewController(restoring: browser.snapshot())
+        browser.onChromeChange = nil
+        browser.removeFromParent()
+        browser.tearDown()
+        attach(replacement)
+        browsers[index] = replacement
+        MemoryRelief.schedule()
+    }
+
+    /// 메모리가 부족하다는 알림: 기다리지 않고 숨은 탭을 모두 풀어 놓는다.
+    func hibernateHiddenTabs() {
+        for browser in browsers where browser !== selectedBrowser && browser.isViewLoaded {
+            cancelHibernation(of: browser)
+            hibernate(browser)
+        }
     }
 
     private func reloadStrip() {
