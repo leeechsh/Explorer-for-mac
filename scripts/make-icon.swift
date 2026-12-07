@@ -1,6 +1,8 @@
 #!/usr/bin/env swift
 // 앱 아이콘을 그린다: macOS 아이콘 격자 (1024 캔버스, 824 몸체, 연속 곡률 모서리)에
-// 위에서 비치는 빛, 그림자, 종이가 든 노란 폴더.
+// 위에서 비치는 빛, 그림자, 밝은 회백색 바탕에 종이가 든 노란 폴더.
+// 바탕은 Dock 의 다른 앱처럼 밝게 두고, 작은 크기와 밝은 배경에서도 윤곽이 보이도록
+// 바탕 아래를 옅은 회색으로, 폴더 가장자리를 진하게 한다.
 // 사용법: swift scripts/make-icon.swift OUT.png [크기]
 // make-icon.sh 가 여러 크기로 그려 Resources/AppIcon.icns 를 만든다.
 import AppKit
@@ -75,24 +77,21 @@ let body = CGRect(x: 100, y: 100, width: 824, height: 824)
 let bodyPath = squircle(body)
 // 몸체 아래로 떨어지는 부드러운 그림자 (macOS 아이콘 격자).
 ctx.saveGState()
-ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.30))
+ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.28))
 ctx.addPath(bodyPath)
-ctx.setFillColor(rgb(0x1F6FD9))
+ctx.setFillColor(rgb(0xE9ECF1))
 ctx.fillPath()
 ctx.restoreGState()
 
 ctx.saveGState()
 ctx.addPath(bodyPath)
 ctx.clip()
-linear([rgb(0x63B6FF), rgb(0x2C86F0), rgb(0x1A62D0)], from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 100),
-       locations: [0, 0.55, 1])
-// 위쪽에서 비치는 빛.
-let glow = CGGradient(colorsSpace: space, colors: [rgb(0xFFFFFF, 0.28), rgb(0xFFFFFF, 0)] as CFArray, locations: nil)!
-ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 512, y: 1000), startRadius: 0,
-                       endCenter: CGPoint(x: 512, y: 1000), endRadius: 620, options: [])
+// 위는 흰색, 아래로 갈수록 옅은 회색: 밝은 배경 위에서도 타일 가장자리가 보인다.
+linear([rgb(0xFFFFFF), rgb(0xF6F7F9), rgb(0xE6E9EE)], from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 100),
+       locations: [0, 0.5, 1])
 ctx.restoreGState()
 
-// 가장자리의 얇은 빛 테두리: 위는 밝게, 아래는 사라지게.
+// 가장자리 안쪽의 머리카락 선: 흰 바탕이 흰 배경에 묻히지 않게 한다.
 ctx.saveGState()
 ctx.addPath(bodyPath)
 ctx.setLineWidth(4)
@@ -100,8 +99,20 @@ ctx.replacePathWithStrokedPath()
 ctx.clip()
 ctx.addPath(bodyPath)
 ctx.clip()
-linear([rgb(0xFFFFFF, 0.45), rgb(0xFFFFFF, 0.0)], from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 560))
+linear([rgb(0x000000, 0.05), rgb(0x000000, 0.12)], from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 100))
 ctx.restoreGState()
+
+/// 판 가장자리를 안쪽으로 얇게 그어 작은 크기에서도 노란 판의 윤곽이 남게 한다.
+func outline(_ path: CGPath, _ color: CGColor, width: CGFloat = 6) {
+    ctx.saveGState()
+    ctx.addPath(path)
+    ctx.clip()
+    ctx.addPath(path)
+    ctx.setLineWidth(width)
+    ctx.setStrokeColor(color)
+    ctx.strokePath()
+    ctx.restoreGState()
+}
 
 // MARK: 폴더
 
@@ -131,7 +142,8 @@ func backPanel() -> CGPath {
 }
 
 let back = backPanel()
-fill(back, shadow: (24, -14, rgb(0x0A2A66, 0.35)), gradient: ([rgb(0xF7B733), rgb(0xE9961B)], 718, bottom))
+fill(back, shadow: (24, -14, rgb(0x5A3A00, 0.24)), gradient: ([rgb(0xF2A62A), rgb(0xDB8414)], 718, bottom))
+outline(back, rgb(0xA85F00, 0.35))
 
 // 폴더 안의 종이 두 장.
 func paper(_ rect: CGRect, angle: CGFloat, color: CGColor, lines: Bool) {
@@ -171,8 +183,9 @@ ctx.clip()
 // 위 가장자리 하이라이트.
 linear([rgb(0xFFFFFF, 0.65), rgb(0xFFFFFF, 0)], from: CGPoint(x: 512, y: frontTop), to: CGPoint(x: 512, y: frontTop - 14))
 // 아래쪽을 조금 어둡게 해 두께를 준다.
-linear([rgb(0x000000, 0), rgb(0xA05A00, 0.18)], from: CGPoint(x: 512, y: bottom + 90), to: CGPoint(x: 512, y: bottom))
+linear([rgb(0x000000, 0), rgb(0xA05A00, 0.26)], from: CGPoint(x: 512, y: bottom + 90), to: CGPoint(x: 512, y: bottom))
 ctx.restoreGState()
+outline(front, rgb(0xC07A00, 0.40))
 
 guard let image = ctx.makeImage() else { exit(1) }
 let rep = NSBitmapImageRep(cgImage: image)
