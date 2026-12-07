@@ -3,30 +3,29 @@ import XCTest
 @testable import ExplorerCore
 
 final class SupportValueTests: XCTestCase {
-    func testExplorerSizeRoundsUpAndGroupsThousands() {
-        for (bytes, expected) in [(Int64(0), "0 KB"), (1, "1 KB"), (1024, "1 KB"),
-                                  (1025, "2 KB"), (1_263_616, "1,234 KB"), (-1, "0 KB")] {
-            XCTAssertEqual(SizeFormatter.explorerSize(bytes), expected)
+    func testHumanSizeUsesBinaryUnitsAndThreeSignificantDigits() {
+        for (bytes, expected) in [(Int64(0), "0 B"), (-100, "0 B"), (512, "512 B"), (1023, "1023 B"),
+                                  (1024, "1 KB"), (1536, "1.5 KB"), (12_697, "12.3 KB"), (126_464, "123 KB"),
+                                  (1_572_864, "1.5 MB"), (3_435_973_837, "3.2 GB"), (Int64.max, "8 EB")] {
+            XCTAssertEqual(SizeFormatter.humanSize(bytes), expected, "\(bytes)")
         }
-        XCTAssertEqual(SizeFormatter.explorerSize(Int64.max), "9,007,199,254,740,992 KB")
     }
 
-    func testHumanSizeUsesBinaryUnitsAndOneDecimalPlace() {
-        XCTAssertEqual(SizeFormatter.humanSize(0), "0 B")
-        XCTAssertEqual(SizeFormatter.humanSize(-100), "0 B")
-        XCTAssertEqual(SizeFormatter.humanSize(1023), "1023 B")
-        XCTAssertEqual(SizeFormatter.humanSize(1024), "1 KB")
-        XCTAssertEqual(SizeFormatter.humanSize(1536), "1.5 KB")
-        XCTAssertEqual(SizeFormatter.humanSize(1_572_864), "1.5 MB")
-        XCTAssertEqual(SizeFormatter.humanSize(3_435_973_837), "3.2 GB")
-        XCTAssertEqual(SizeFormatter.humanSize(Int64.max), "8 EB")
+    func testHumanSizeNeverShowsFourDigitsAboveBytesAndTruncates() {
+        // 1000 KB 부터는 MB 로 올린다.
+        XCTAssertEqual(SizeFormatter.humanSize(1000 * 1024), "0.97 MB")
+        XCTAssertEqual(SizeFormatter.humanSize(999 * 1024), "999 KB")
+        // 반올림하면 "1000 KB" 가 될 값도 999 에서 멈춘다.
+        XCTAssertEqual(SizeFormatter.humanSize(999 * 1024 + 1023), "999 KB")
+        XCTAssertEqual(SizeFormatter.humanSize(2047), "1.99 KB")
+        XCTAssertEqual(SizeFormatter.humanSize(1_073_741_823), "0.99 GB")
     }
 
     func testSizesUseLocaleSeparators() {
         let spanish = Locale(identifier: "es")
         XCTAssertEqual(SizeFormatter.humanSize(1536, locale: spanish), "1,5 KB")
         XCTAssertEqual(SizeFormatter.humanSize(1023, locale: spanish), "1023 B")
-        XCTAssertEqual(SizeFormatter.explorerSize(1_263_616 * 1000, locale: spanish), "1.234.000 KB")
+        XCTAssertEqual(SizeFormatter.humanSize(12_697 * 1024, locale: spanish), "12,3 MB")
         XCTAssertEqual(SizeFormatter.humanSize(1536, locale: Locale(identifier: "ja")), "1.5 KB")
     }
 

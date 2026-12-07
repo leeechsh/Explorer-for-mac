@@ -694,13 +694,8 @@ final class ProgressRowView: NSView {
         }
     }
 
-    private static let byteFormatter: ByteCountFormatter = {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        return formatter
-    }()
-
-    static func size(_ bytes: Int64) -> String { byteFormatter.string(fromByteCount: bytes) }
+    /// 목록·상태 표시줄과 같은 단위로 적는다.
+    static func size(_ bytes: Int64) -> String { Formats.humanSize(bytes) }
 
     static func duration(_ seconds: Double) -> String {
         guard seconds.isFinite else { return L("남은 시간 계산 중…") }

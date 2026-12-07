@@ -554,7 +554,7 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
         case Column.type:
             text.stringValue = item.typeDescription
         case Column.size:
-            text.stringValue = item.isNavigable ? "" : item.size.map(Formats.explorerSize) ?? ""
+            text.stringValue = item.isNavigable ? "" : item.size.map(Formats.humanSize) ?? ""
         case Column.folder:
             text.stringValue = Formats.folderPath(item.url)
             text.toolTip = item.url.deletingLastPathComponent().path
@@ -595,7 +595,11 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
             text.font = .systemFont(ofSize: Theme.Font.secondary)
             text.textColor = Theme.secondaryText
         }
-        if id == Column.size { text.alignment = .right }
+        if id == Column.size {
+            text.alignment = .right
+            // 숫자 폭을 같게 해 오른쪽 정렬한 크기의 자릿수가 줄을 맞춘다.
+            text.font = .monospacedDigitSystemFont(ofSize: Theme.Font.secondary, weight: .regular)
+        }
         NSLayoutConstraint.activate([
             text.leadingAnchor.constraint(equalTo: leading, constant: id == Column.name ? 8 : 10),
             text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: id == Column.size ? -Theme.Space.l : -4),

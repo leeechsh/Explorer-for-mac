@@ -161,7 +161,6 @@ enum Formats {
     }()
 
     /// 크기 표기. 소수점과 천 단위 구분 기호가 앱 표시 언어를 따른다 (스페인어 "93,3 GB").
-    static func explorerSize(_ bytes: Int64) -> String { SizeFormatter.explorerSize(bytes, locale: locale) }
     static func humanSize(_ bytes: Int64) -> String { SizeFormatter.humanSize(bytes, locale: locale) }
 
     static func dateString(_ date: Date?) -> String { date.map { Formats.date.string(from: $0) } ?? "" }

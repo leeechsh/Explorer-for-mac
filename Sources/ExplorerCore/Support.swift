@@ -16,33 +16,30 @@ public struct FileClipboard: Sendable, Equatable {
 }
 
 public enum SizeFormatter {
-    /// Windows 자세히 보기 식 크기 표기. KB 단위로 올림하고 천 단위 구분을 넣는다.
-    /// 0B → "0 KB", 1B → "1 KB", 1025B → "2 KB", 1_263_616B → "1,234 KB".
-    /// locale 은 숫자 구분 기호만 바꾼다. 기본값은 "1,234" 처럼 고정 형식.
-    public static func explorerSize(_ bytes: Int64, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
-        let bytes = max(0, bytes)
-        let kilobytes = bytes / 1024 + (bytes % 1024 == 0 ? 0 : 1)
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = true
-        formatter.groupingSize = 3
-        formatter.maximumFractionDigits = 0
-        return "\(formatter.string(from: NSNumber(value: kilobytes)) ?? String(kilobytes)) KB"
-    }
-    /// 상태 표시줄/속성 창용: "1.5 MB", "3.2 GB".
+    private static let units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"]
+
+    /// 크기 표기: 알맞은 단위에 유효 숫자 세 자리 (Windows 속성 창 방식).
+    /// 512 B, 1.5 KB, 12.3 MB, 123 MB, 0.97 GB. 단위는 1024 배씩이다.
+    /// 숫자가 세 자리를 넘지 않게 1000 부터 다음 단위로 올리고 (바이트는 1023 까지),
+    /// 반올림으로 "1000 KB" 가 되지 않도록 버린다. 뒤의 0 은 지운다 (1.50 → 1.5).
+    /// locale 은 소수점 기호만 바꾼다. 기본값은 "1.5" 처럼 고정 형식.
     public static func humanSize(_ bytes: Int64, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
-        let units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"]
-        var value = Double(max(0, bytes))
-        var index = 0
-        while value >= 1024 && index < units.count - 1 { value /= 1024; index += 1 }
+        let bytes = max(0, bytes)
+        guard bytes >= 1024 else { return "\(bytes) B" }
+        var value = Double(bytes) / 1024
+        var index = 1
+        while value >= 1000 && index < units.count - 1 { value /= 1024; index += 1 }
+        let digits = value < 10 ? 2 : value < 100 ? 1 : 0
+        let scale = pow(10, Double(digits))
+        let truncated = (value * scale).rounded(.down) / scale
         let formatter = NumberFormatter()
         formatter.locale = locale
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = false
-        formatter.maximumFractionDigits = index == 0 ? 0 : 1
         formatter.minimumFractionDigits = 0
-        return "\(formatter.string(from: NSNumber(value: value)) ?? String(value)) \(units[index])"
+        formatter.maximumFractionDigits = digits
+        formatter.roundingMode = .down
+        return "\(formatter.string(from: NSNumber(value: truncated)) ?? String(truncated)) \(units[index])"
     }
 }
 
