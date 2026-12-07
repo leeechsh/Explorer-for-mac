@@ -9,7 +9,7 @@ enum CloudStatusStyle {
     /// 목록 열의 기호. 동기화 제외는 Windows 처럼 아무것도 그리지 않는다.
     static func symbol(for state: CloudSyncState) -> (name: String, color: NSColor)? {
         switch state {
-        case .onlineOnly: return ("icloud", Theme.accent)
+        case .onlineOnly, .partiallyOnline: return ("icloud", Theme.accent)
         case .local: return ("checkmark.circle", green)
         case .syncing: return ("arrow.triangle.2.circlepath", Theme.accent)
         case .error: return ("xmark.circle.fill", Theme.driveCritical)
@@ -20,7 +20,7 @@ enum CloudStatusStyle {
     /// 아이콘 보기 배지. 아이콘 위에서도 보이도록 채운 기호를 쓴다.
     static func badgeSymbol(for state: CloudSyncState) -> (name: String, color: NSColor)? {
         switch state {
-        case .onlineOnly: return ("icloud.circle.fill", Theme.accent)
+        case .onlineOnly, .partiallyOnline: return ("icloud.circle.fill", Theme.accent)
         case .local: return ("checkmark.circle.fill", green)
         case .syncing: return ("arrow.triangle.2.circlepath.circle.fill", Theme.accent)
         case .error: return ("xmark.circle.fill", Theme.driveCritical)
@@ -32,6 +32,7 @@ enum CloudStatusStyle {
         let text: String
         switch status.state {
         case .onlineOnly: text = L("온라인에서만 사용 가능")
+        case .partiallyOnline: text = L("일부 항목은 온라인에서만 사용 가능")
         case .local: text = L("이 Mac에서 사용 가능")
         case .syncing: text = L("동기화 중")
         case .error: text = L("동기화 오류")

@@ -4,8 +4,10 @@ import Foundation
 public enum CloudSyncState: Sendable {
     /// 내용이 이 Mac 에 없다(dataless). 열면 내려받는다.
     case onlineOnly
-    /// 이 Mac 에 최신 내용이 있다.
+    /// 이 Mac 에 최신 내용이 있다. 폴더는 안의 모든 항목이 내려받아져 있다.
     case local
+    /// 폴더 안에 아직 내려받지 않은 항목이 있다. Finder 와 Windows 처럼 폴더는 내용으로 판단한다.
+    case partiallyOnline
     /// 올리는 중, 내려받는 중, 또는 클라우드에 더 새 버전이 있다.
     case syncing
     /// 충돌이나 올리기·내려받기 오류.
@@ -39,8 +41,10 @@ struct CloudSyncFlags {
     var hasError = false
     var isExcluded = false
     var isShared = false
+    var isDirectory = false
 
     static let keys: Set<URLResourceKey> = [
+        .isDirectoryKey,
         .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey, .ubiquitousItemIsDownloadingKey,
         .ubiquitousItemIsUploadingKey, .ubiquitousItemHasUnresolvedConflictsKey,
         .ubiquitousItemDownloadingErrorKey, .ubiquitousItemUploadingErrorKey,
@@ -63,6 +67,7 @@ struct CloudSyncFlags {
         hasError = values.ubiquitousItemDownloadingError != nil || values.ubiquitousItemUploadingError != nil
         isExcluded = values.ubiquitousItemIsExcludedFromSync == true
         isShared = values.ubiquitousItemIsShared == true
+        isDirectory = values.isDirectory == true
     }
 }
 
@@ -82,8 +87,46 @@ public enum CloudStatusReader {
         // 캐시된 값을 쓰면 새로 고침해도 이전 상태가 남는다.
         url.removeAllCachedResourceValues()
         guard let values = try? url.resourceValues(forKeys: CloudSyncFlags.keys) else { return nil }
-        return status(from: CloudSyncFlags(values))
+        let flags = CloudSyncFlags(values)
+        guard let status = status(from: flags) else { return nil }
+        guard flags.isDirectory, status.state == .local else { return status }
+        return folderStatus(status, fullyLocal: isFullyLocal(url))
     }
+
+    /// 폴더 자신의 상태는 늘 "로컬"이다. 내용으로 고친다. 검사를 끝내지 못했으면(nil) 아이콘을 그리지 않는다.
+    static func folderStatus(_ status: CloudStatus, fullyLocal: Bool?) -> CloudStatus? {
+        switch fullyLocal {
+        case true?: return status
+        case false?: return CloudStatus(state: .partiallyOnline, isShared: status.isShared)
+        case nil: return nil
+        }
+    }
+
+    /// 폴더 안의 모든 항목이 이 Mac 에 있는가. 내려받지 않은 파일·폴더는 dataless 플래그가 붙은 자리표시자다.
+    /// lstat 만 쓰므로 File Provider 에 묻지 않고, 첫 자리표시자에서 멈추며, 자리표시자 폴더 안으로는 들어가지 않아
+    /// 아무것도 내려받게 하지 않는다. 링크는 따라가지 않는다. limit 개를 넘게 보면 nil (끝까지 모두 로컬인 큰 폴더).
+    public static func isFullyLocal(_ url: URL, limit: Int = 20_000) -> Bool? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return nil }
+        if info.st_flags & datalessFlag != 0 { return false }
+        guard let root = strdup(url.path) else { return nil }
+        defer { free(root) }
+        var paths: [UnsafeMutablePointer<CChar>?] = [root, nil]
+        guard let tree = fts_open(&paths, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return nil }
+        defer { fts_close(tree) }
+        var seen = 0
+        while let entry = fts_read(tree) {
+            // Post-order visits repeat a directory already checked on the way in.
+            if Int32(entry.pointee.fts_info) == FTS_DP { continue }
+            if let stat = entry.pointee.fts_statp, stat.pointee.st_flags & datalessFlag != 0 { return false }
+            seen += 1
+            if seen > limit { return nil }
+        }
+        return true
+    }
+
+    /// SF_DATALESS (sys/stat.h). Swift 에서 매크로를 가져오지 못해 값을 적는다.
+    private static let datalessFlag: UInt32 = 0x4000_0000
 
     /// 우선순위: 오류 > 제외 > 동기화 중 > 온라인 전용 > 로컬.
     /// "올리지 않음"만으로는 동기화 중으로 보지 않는다: .DS_Store 처럼 영영 올라가지 않는 항목이 있다.

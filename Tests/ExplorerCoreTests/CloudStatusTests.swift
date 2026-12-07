@@ -46,6 +46,29 @@ final class CloudStatusTests: TemporaryDirectoryTestCase {
         XCTAssertFalse(CloudStatus(state: .error).needsPolling)
     }
 
+    func testFolderStateComesFromItsContents() {
+        let local = CloudStatus(state: .local, isShared: true)
+        XCTAssertEqual(CloudStatusReader.folderStatus(local, fullyLocal: true), local)
+        XCTAssertEqual(CloudStatusReader.folderStatus(local, fullyLocal: false),
+                       CloudStatus(state: .partiallyOnline, isShared: true))
+        // Too large to finish checking: draw nothing rather than guess.
+        XCTAssertNil(CloudStatusReader.folderStatus(local, fullyLocal: nil))
+        XCTAssertFalse(CloudStatus(state: .partiallyOnline).needsPolling)
+    }
+
+    func testFullyLocalScanCountsEntriesAndDoesNotFollowLinks() throws {
+        try file("tree/a.txt")
+        try file("tree/sub/b.txt")
+        let outside = try folder("outside")
+        for index in 0..<10 { try file("outside/\(index).txt") }
+        try manager.createSymbolicLink(at: root.appendingPathComponent("tree/link"), withDestinationURL: outside)
+        let tree = root.appendingPathComponent("tree")
+        // tree, a.txt, sub, b.txt and link: the link's 10 targets are not visited.
+        XCTAssertEqual(CloudStatusReader.isFullyLocal(tree, limit: 5), true)
+        XCTAssertNil(CloudStatusReader.isFullyLocal(tree, limit: 4))
+        XCTAssertNil(CloudStatusReader.isFullyLocal(root.appendingPathComponent("missing")))
+    }
+
     func testLocalFilesAreNotCloudItems() throws {
         let source = try file("local.txt")
         XCTAssertFalse(CloudStatusReader.isCloudLocation(root))
