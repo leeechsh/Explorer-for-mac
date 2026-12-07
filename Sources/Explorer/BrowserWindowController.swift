@@ -293,10 +293,20 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
 
     /// 기다리던 새 탭 보이기를 취소할 때 올린다.
     private var revealGeneration = 0
+    /// 새 탭을 보이고 이전 화면을 떼는 일. 폴더를 다 읽거나 0.25초가 지나면 먼저 오는 쪽이 한 번 한다.
+    private var pendingReveal: (() -> Void)?
+
+    private func reveal(_ generation: Int) {
+        guard generation == revealGeneration, let action = pendingReveal else { return }
+        revealGeneration += 1
+        pendingReveal = nil
+        action()
+    }
 
     private func showSelected(focus: Bool) {
         guard isViewLoaded else { return }
         revealGeneration += 1
+        pendingReveal = nil
         let outgoing = container.subviews
         func removeOutgoing(keeping kept: NSView?) {
             for subview in outgoing where subview !== kept {
@@ -313,14 +323,16 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
             // (길어도 0.25초) 이전 화면을 보여 주고 한 번에 바꾼다. 빈 목록과 탐색 창이 깜박이지 않는다.
             browser.view.alphaValue = 0
             let generation = revealGeneration
-            let reveal = { [weak self, weak browser] in
-                guard let self, let browser, generation == self.revealGeneration else { return }
-                self.revealGeneration += 1
+            pendingReveal = { [weak browser] in
+                guard let browser else { return }
                 browser.view.alphaValue = 1
                 removeOutgoing(keeping: browser.view)
             }
-            browser.whenContentsLoaded(reveal)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: reveal)
+            browser.whenContentsLoaded { [weak self] in self?.reveal(generation) }
+            // 타이머에는 Sendable 한 것(약한 self 와 세대 번호)만 넘긴다.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                MainActor.assumeIsolated { self?.reveal(generation) }
+            }
         } else {
             browser.view.alphaValue = 1
             removeOutgoing(keeping: browser.view)
