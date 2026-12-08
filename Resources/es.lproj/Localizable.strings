@@ -178,6 +178,8 @@
 "탐색기 종료" = "Salir de Explorador";
 "탭" = "Pestañas";
 "탭 닫기" = "Cerrar pestaña";
+"탭을 왼쪽으로 이동" = "Mover pestaña a la izquierda";
+"탭을 오른쪽으로 이동" = "Mover pestaña a la derecha";
 "탭을 새 창으로 이동" = "Mover pestaña a ventana nueva";
 "터미널에서 열기" = "Abrir en Terminal";
 "테마" = "Tema";

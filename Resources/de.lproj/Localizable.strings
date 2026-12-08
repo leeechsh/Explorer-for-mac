@@ -178,6 +178,8 @@
 "탐색기 종료" = "Explorer beenden";
 "탭" = "Tabs";
 "탭 닫기" = "Tab schließen";
+"탭을 왼쪽으로 이동" = "Tab nach links bewegen";
+"탭을 오른쪽으로 이동" = "Tab nach rechts bewegen";
 "탭을 새 창으로 이동" = "Tab in neues Fenster bewegen";
 "터미널에서 열기" = "Im Terminal öffnen";
 "테마" = "Erscheinungsbild";

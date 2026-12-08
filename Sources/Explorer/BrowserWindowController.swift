@@ -468,6 +468,15 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         select((selectedIndex + browsers.count - 1) % browsers.count)
     }
 
+    /// 지금 탭을 한 칸 왼쪽·오른쪽으로 옮긴다. 마우스 없이 순서를 바꾸는 길이다 (손쉬운 사용).
+    @objc func moveTabLeft(_ sender: Any?) {
+        moveTab(from: selectedIndex, to: selectedIndex - 1)
+    }
+
+    @objc func moveTabRight(_ sender: Any?) {
+        moveTab(from: selectedIndex, to: selectedIndex + 1)
+    }
+
     /// 질문 시트가 붙은 탐색기 창이 있다. 시트는 응답을 기다리는 파일 작업 큐와 이어져 있으므로
     /// 그동안 탭을 창 사이로 옮기지 않는다. 시트의 창을 닫으면 응답할 길이 없어 큐가 멈춘다 (RD-H1).
     private var hasPendingSheet: Bool {
@@ -500,6 +509,10 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         switch menuItem.action {
         case #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)):
             return browsers.count > 1
+        case #selector(moveTabLeft(_:)):
+            return selectedIndex > 0
+        case #selector(moveTabRight(_:)):
+            return selectedIndex < browsers.count - 1
         case #selector(moveTabToNewWindow(_:)):
             return browsers.count > 1 && !hasPendingSheet
         case #selector(mergeAllWindows(_:)):

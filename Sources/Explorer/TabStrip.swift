@@ -384,23 +384,66 @@ final class TabStripView: NSView {
         }
     }
 
-    /// 탭을 좌우로 끌어 순서를 바꾼다.
+    /// 탭을 좌우로 끌어 순서를 바꾼다. 끄는 탭의 앞쪽 끝이 이웃 탭의 가운데를 넘으면 자리를 바꾸므로
+    /// 탭의 어디를 잡았든 이웃 탭 폭의 절반만큼 끌면 바뀐다. 끄는 탭은 보이는 탭 영역 밖으로 나가지 않고,
+    /// 탭이 넘칠 때 영역 끝으로 끌면 그쪽으로 스크롤하며 가려진 탭 너머로 옮긴다.
     private func trackTabDrag(from index: Int, event: NSEvent) {
         guard tabs.count > 1, let window else { return }
         var current = index
         let startX = convert(event.locationInWindow, from: nil).x
-        while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-            if next.type == .leftMouseUp { break }
-            let x = convert(next.locationInWindow, from: nil).x
-            guard abs(x - startX) > 4 else { continue }
-            let offset = x - tabsStart + scrollOffset
-            let target = tabs.indices.last { tabStart($0) <= offset } ?? 0
-            let clamped = max(0, min(tabs.count - 1, target))
-            if clamped != current {
-                onMove?(current, clamped)
-                current = clamped
+        // 탭 왼쪽 끝에서 잡은 곳까지의 거리. 끄는 동안 탭이 이만큼 떨어져 포인터를 따라간다.
+        let grab = startX - (tabsStart + tabStart(index) - scrollOffset)
+        var x = startX
+        var dragging = false
+        hovered = .none
+
+        // 끄는 탭의 왼쪽 끝 (탭 줄 안의 좌표). 보이는 영역 안에 묶어 둔다. 영역 밖으로 나가게 두면
+        // 활성 탭을 보이게 맞추는 스크롤이 탭을 더 멀리 보내 한 번에 여러 칸을 건너뛴다.
+        func draggedLeft() -> CGFloat {
+            let width = width(of: current)
+            let lower = scrollOffset
+            let upper = min(totalTabsWidth, scrollOffset + availableWidth) - width
+            return max(lower, min(upper, x - grab - tabsStart + scrollOffset))
+        }
+        func center(of index: Int) -> CGFloat { tabStart(index) + width(of: index) / 2 }
+        func reorder() {
+            while current + 1 < tabs.count, draggedLeft() + width(of: current) > center(of: current + 1) {
+                onMove?(current, current + 1)
+                current += 1
+            }
+            while current > 0, draggedLeft() < center(of: current - 1) {
+                onMove?(current, current - 1)
+                current -= 1
             }
         }
+        /// 포인터가 탭 영역 끝에 걸쳤으면 한 차례 스크롤할 양. 끝을 많이 넘을수록 빠르다.
+        func autoscrollStep() -> CGFloat {
+            guard overflows else { return 0 }
+            let edge: CGFloat = 24
+            let left = tabsStart + edge, right = tabsStart + availableWidth - edge
+            if x < left { return -min(20, (left - x) / 3 + 2) }
+            if x > right { return min(20, (x - right) / 3 + 2) }
+            return 0
+        }
+
+        NSEvent.startPeriodicEvents(afterDelay: 0.1, withPeriod: 1.0 / 60)
+        defer { NSEvent.stopPeriodicEvents() }
+        while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp, .periodic]) {
+            if next.type == .leftMouseUp { break }
+            if next.type == .periodic {
+                guard dragging else { continue }
+                let step = autoscrollStep()
+                guard step != 0 else { continue }
+                setScrollOffset(scrollOffset + step)
+            } else {
+                x = convert(next.locationInWindow, from: nil).x
+                if !dragging, abs(x - startX) <= 4 { continue }
+                dragging = true
+            }
+            reorder()
+        }
+        // 끄는 동안 들어오지 않은 마우스 이동을 대신해 놓은 자리의 탭을 다시 가린다.
+        hovered = part(at: convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
     private func trackButton(_ hit: Part) {

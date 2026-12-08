@@ -178,6 +178,8 @@
 "탐색기 종료" = "Quitter Explorateur";
 "탭" = "Onglets";
 "탭 닫기" = "Fermer l'onglet";
+"탭을 왼쪽으로 이동" = "Déplacer l'onglet vers la gauche";
+"탭을 오른쪽으로 이동" = "Déplacer l'onglet vers la droite";
 "탭을 새 창으로 이동" = "Placer l'onglet dans une nouvelle fenêtre";
 "터미널에서 열기" = "Ouvrir dans Terminal";
 "테마" = "Thème";

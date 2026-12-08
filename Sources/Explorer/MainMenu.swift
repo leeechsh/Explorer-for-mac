@@ -172,6 +172,8 @@ enum MainMenu {
         menu.addItem(.separator())
         add(menu, L("다음 탭 보기"), #selector(NSWindow.selectNextTab(_:)), "\t", .control)
         add(menu, L("이전 탭 보기"), #selector(NSWindow.selectPreviousTab(_:)), "\t", [.control, .shift])
+        add(menu, L("탭을 왼쪽으로 이동"), #selector(BrowserTabsController.moveTabLeft(_:)))
+        add(menu, L("탭을 오른쪽으로 이동"), #selector(BrowserTabsController.moveTabRight(_:)))
         add(menu, L("탭을 새 창으로 이동"), #selector(NSWindow.moveTabToNewWindow(_:)))
         add(menu, L("모든 창 병합"), #selector(NSWindow.mergeAllWindows(_:)))
         menu.addItem(.separator())

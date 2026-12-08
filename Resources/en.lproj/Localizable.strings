@@ -178,6 +178,8 @@
 "탐색기 종료" = "Quit Explorer";
 "탭" = "Tabs";
 "탭 닫기" = "Close Tab";
+"탭을 왼쪽으로 이동" = "Move Tab Left";
+"탭을 오른쪽으로 이동" = "Move Tab Right";
 "탭을 새 창으로 이동" = "Move Tab to New Window";
 "터미널에서 열기" = "Open in Terminal";
 "테마" = "Theme";
