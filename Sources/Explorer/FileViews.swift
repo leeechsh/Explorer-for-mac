@@ -125,7 +125,7 @@ final class FileIconItem: NSCollectionViewItem {
         }
     }
 
-    private static func iconSide(for mode: ViewMode) -> CGFloat {
+    static func iconSide(for mode: ViewMode) -> CGFloat {
         switch mode {
         case .list: return 16
         case .mediumIcons, .details: return 48

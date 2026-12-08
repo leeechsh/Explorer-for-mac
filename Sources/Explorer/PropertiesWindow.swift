@@ -40,7 +40,7 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
         let title = single?.name ?? L(count: urls.count)
         panel.title = L("%@ 속성", title)
 
-        let icon = NSImageView(image: IconCache.shared.icon(for: urls[0]))
+        let icon = NSImageView(image: IconCache.shared.icon(for: urls[0], side: 40))
         icon.translatesAutoresizingMaskIntoConstraints = false
         icon.widthAnchor.constraint(equalToConstant: 40).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 40).isActive = true

@@ -598,7 +598,7 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
         switch id {
         case Column.name:
             text.stringValue = displayName(item)
-            cell.imageView?.image = IconCache.shared.icon(for: item.url)
+            cell.imageView?.image = IconCache.shared.icon(for: item.url, side: 16)
         case Column.date:
             text.stringValue = Formats.dateString(item.dateModified)
         case Column.type:
@@ -694,7 +694,7 @@ extension FileListController: NSCollectionViewDataSource, NSCollectionViewDelega
         let view = collectionView.makeItem(withIdentifier: FileIconItem.identifier, for: indexPath)
         if let cell = view as? FileIconItem, indexPath.item < shown.count {
             let item = shown[indexPath.item]
-            cell.configure(name: displayName(item), icon: IconCache.shared.icon(for: item.url),
+            cell.configure(name: displayName(item), icon: IconCache.shared.icon(for: item.url, side: FileIconItem.iconSide(for: mode)),
                            mode: mode, alpha: itemAlpha(item), cloudStatus: cloudStatuses[item.url])
         }
         return view

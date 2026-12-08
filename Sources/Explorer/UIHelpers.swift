@@ -143,8 +143,30 @@ struct PrerenderedIcons: @unchecked Sendable {
 @MainActor
 final class IconCache {
     static let shared = IconCache()
+    /// 시스템이 준 아이콘. 경로가 키다.
     private var cache: [String: NSImage] = [:]
+    /// 보이는 크기로 고정한 아이콘. "크기|경로" 가 키다.
+    private var sized: [String: NSImage] = [:]
 
+    /// side pt 크기로 고정한 아이콘. 화면에는 이것만 넘긴다.
+    /// 시스템 아이콘을 그대로 이미지 뷰에 주면 어떤 Mac 에서는 Core Animation 이 1024×1024 표현을 골라
+    /// 아이콘마다 4MB 를 잡았다 (새 MacBook Air 의 홈 폴더 11개로 44MB). 이 이미지는 그릴 때마다 그 자리의
+    /// 픽셀 크기로 시스템 아이콘을 그리므로, 16pt 아이콘은 Retina 에서도 32×32 비트맵 하나로 끝난다.
+    func icon(for url: URL, side: CGFloat) -> NSImage {
+        let key = "\(Int(side))|\(url.path)"
+        if let image = sized[key] { return image }
+        let base = icon(for: url)
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            base.draw(in: rect)
+            return true
+        }
+        image.accessibilityDescription = base.accessibilityDescription
+        if sized.count > 4000 { sized.removeAll() }
+        sized[key] = image
+        return image
+    }
+
+    /// 시스템이 준 아이콘 그대로. 크기를 정해 그리는 곳(메뉴 항목처럼 size 를 직접 주는 곳)에서만 쓴다.
     func icon(for url: URL) -> NSImage {
         let key = url.path
         if let image = cache[key] { return image }
@@ -154,7 +176,10 @@ final class IconCache {
         return image
     }
 
-    func invalidate() { cache.removeAll() }
+    func invalidate() {
+        cache.removeAll()
+        sized.removeAll()
+    }
 
     /// 백그라운드에서 미리 그린 아이콘을 넣는다. 이미 있는 것은 그대로 둔다.
     func store(_ icons: PrerenderedIcons) {

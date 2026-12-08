@@ -219,8 +219,8 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         let item = NSMenuItem(title: title, action: #selector(menuFolderChosen(_:)), keyEquivalent: "")
         item.target = self
         item.representedObject = url
-        let icon = withIcon ? IconCache.shared.icon(for: url).copy() as? NSImage : UI.symbol("folder")
-        icon?.size = NSSize(width: 16, height: 16)
+        let icon = withIcon ? IconCache.shared.icon(for: url, side: 16) : UI.symbol("folder")
+        icon.size = NSSize(width: 16, height: 16)
         item.image = icon
         menu.addItem(item)
     }

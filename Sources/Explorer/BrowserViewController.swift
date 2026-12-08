@@ -909,7 +909,7 @@ final class BrowserViewController: NSViewController {
         } else {
             let crumbs = AddressResolver.breadcrumbs(for: currentURL)
             title = crumbs.last?.title ?? currentURL.lastPathComponent
-            tabIcon = IconCache.shared.icon(for: currentURL)
+            tabIcon = IconCache.shared.icon(for: currentURL, side: 16)
             tabToolTip = AddressResolver.displayPath(for: currentURL)
             addressBar.setLocation(crumbs: crumbs, path: AddressResolver.displayPath(for: currentURL), icon: tabIcon)
         }

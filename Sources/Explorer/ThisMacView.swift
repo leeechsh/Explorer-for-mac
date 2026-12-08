@@ -50,14 +50,14 @@ final class ThisMacView: NSView {
 
         addSection(L("폴더 (%d)", folders.count))
         addRows(folders.map { folder in
-            CardView(title: folder.title, subtitle: nil, icon: IconCache.shared.icon(for: folder.url),
+            CardView(title: folder.title, subtitle: nil, icon: IconCache.shared.icon(for: folder.url, side: 40),
                      url: folder.url, volume: nil)
         })
         stack.setCustomSpacing(18, after: stack.arrangedSubviews.last ?? stack)
         addSection(L("장치 및 드라이브 (%d)", volumes.count))
         addRows(volumes.map { volume in
             CardView(title: volume.name, subtitle: CapacityBar.caption(for: volume),
-                     icon: IconCache.shared.icon(for: volume.url), url: volume.url, volume: volume)
+                     icon: IconCache.shared.icon(for: volume.url, side: 44), url: volume.url, volume: volume)
         })
     }
 
