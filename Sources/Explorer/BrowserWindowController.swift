@@ -418,9 +418,13 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
     private func updateWindowTitle() {
         guard let browser = selectedBrowser, let window = view.window else { return }
         // 바꿀 때마다 AppKit 이 제목 표시줄을 다시 배치하므로 달라졌을 때만 넣는다.
-        if window.title != browser.windowTitle { window.title = browser.windowTitle }
         let represented = browser.isThisMac ? nil : browser.currentURL
+        guard window.title != browser.windowTitle || window.representedURL != represented else { return }
+        if window.title != browser.windowTitle { window.title = browser.windowTitle }
         if window.representedURL != represented { window.representedURL = represented }
+        // 제목이나 대표 파일을 바꾸면 AppKit 이 확대 버튼을 알림 없이 제자리로 되돌린다. 다음 배치까지 두면
+        // 그 모습이 한 번 그려져 깜박이므로 그리기 전에 바로 다시 옮긴다.
+        onLayout?()
     }
 
     func setFullScreen(_ fullScreen: Bool) {
