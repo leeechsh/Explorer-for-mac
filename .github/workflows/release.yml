@@ -123,7 +123,7 @@ jobs:
           (cd dist && shasum -a 256 "$name.dmg" "$name.zip" > "$name.sha256")
           cat "dist/$name.sha256"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Explorer-${{ matrix.arch }}
           path: dist/*
