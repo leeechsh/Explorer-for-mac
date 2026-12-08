@@ -56,6 +56,13 @@ final class TabStripView: NSView {
 
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
+    /// 제목 표시줄 영역(위쪽 약 28pt)은 창 서버가 직접 끌어 창을 옮긴다. AppKit 은 첫 응답자가 될 수 있고
+    /// mouseDown 을 직접 처리하며 mouseDownCanMoveWindow 가 false 인 뷰만 그 영역에서 빼 준다.
+    /// 그래서 첫 응답자가 될 수 있다고 답하되 실제로 되지는 않는다. 탭을 눌러도 입력 포커스는 목록에 남고
+    /// Tab 키 이동에서도 건너뛴다. 이것이 없으면 탭 위쪽을 잡고 끌 때 탭 대신 창이 움직였다.
+    override var acceptsFirstResponder: Bool { true }
+    override func becomeFirstResponder() -> Bool { false }
+    override var canBecomeKeyView: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     // MARK: 배치
