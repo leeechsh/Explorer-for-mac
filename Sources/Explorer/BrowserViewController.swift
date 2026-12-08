@@ -465,6 +465,7 @@ final class BrowserViewController: NSViewController {
 
     /// 읽는 데 시간이 걸린다. 덮어 둔 이전 모습을 걷고 빈 목록과 "불러오는 중…" 을 보인다.
     private func showLoading() {
+        UI.crossfade(fileList.containerView)
         fileList.thawDisplay()
         statusBar.setActivity(L("불러오는 중…"))
         updateStatus()
@@ -476,6 +477,7 @@ final class BrowserViewController: NSViewController {
         watcher = nil
         loadGeneration += 1
         if isThisMac {
+            if thisMacView.isHidden { UI.crossfade(centerContainer) }
             fileList.thawDisplay()
             thisMacView.reload()
             thisMacView.isHidden = false
@@ -513,6 +515,7 @@ final class BrowserViewController: NSViewController {
                 showLoading()
             }
         }
+        if !thisMacView.isHidden { UI.crossfade(centerContainer) }
         thisMacView.isHidden = true
         fileList.containerView.isHidden = false
 
@@ -529,6 +532,8 @@ final class BrowserViewController: NSViewController {
             }.value
             guard let self, generation == self.loadGeneration else { return }
             if let icons { IconCache.shared.store(icons) }
+            // 새 위치면 이전 목록(또는 "불러오는 중") 모습에서 새 목록으로 부드럽게 넘어간다. 같은 폴더를 다시 읽을 때는 바로 바꾼다.
+            if self.listedLocation != key { UI.crossfade(self.fileList.containerView) }
             self.listedLocation = key
             self.statusBar.setActivity(nil)
             // 아래에서 새 목록을 넣는 같은 차례에 덮개를 걷는다.
@@ -910,6 +915,7 @@ final class BrowserViewController: NSViewController {
     }
 
     func setViewMode(_ mode: ViewMode) {
+        if mode != viewMode { UI.crossfade(fileList.containerView) }
         viewMode = mode
         fileList.mode = mode
         statusBar.setMode(mode)
@@ -922,6 +928,8 @@ final class BrowserViewController: NSViewController {
     }
 
     func setPreviewVisible(_ visible: Bool) {
+        // 분할 폭을 한 프레임씩 옮기면 목록을 매번 다시 배치해야 한다. 이전·새 배치를 섞어 가볍게 넘어간다.
+        if visible != previewVisible { UI.crossfade(splitView) }
         previewVisible = visible
         previewPane.isHidden = !visible
         if visible {

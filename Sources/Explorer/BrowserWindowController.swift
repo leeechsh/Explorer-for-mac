@@ -326,8 +326,9 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
             // (길어도 0.25초) 이전 화면을 보여 주고 한 번에 바꾼다. 빈 목록과 탐색 창이 깜박이지 않는다.
             browser.view.alphaValue = 0
             let generation = revealGeneration
-            pendingReveal = { [weak browser] in
+            pendingReveal = { [weak self, weak browser] in
                 guard let browser else { return }
+                if let container = self?.container { UI.crossfade(container, duration: UI.Transition.tab) }
                 browser.view.alphaValue = 1
                 removeOutgoing(keeping: browser.view)
             }
@@ -337,6 +338,8 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
                 MainActor.assumeIsolated { self?.reveal(generation) }
             }
         } else {
+            // 다른 탭 화면에서 넘어오면 짧게 섞어 바꾼다. 같은 탭을 다시 보일 때는 그대로 둔다.
+            if outgoing.contains(where: { $0 !== browser.view }) { UI.crossfade(container, duration: UI.Transition.tab) }
             browser.view.alphaValue = 1
             removeOutgoing(keeping: browser.view)
         }

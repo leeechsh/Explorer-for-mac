@@ -68,6 +68,28 @@ enum UI {
         return field
     }
 
+    /// 화면 전환 길이. 짧게 두어 이동이 느려지지 않게 한다.
+    enum Transition {
+        nonisolated static let content: TimeInterval = 0.16
+        nonisolated static let tab: TimeInterval = 0.12
+    }
+
+    /// 다음 그리기에서 이 뷰의 내용이 바뀌면 이전 모습에서 새 모습으로 부드럽게 바꾼다.
+    /// Core Animation 의 페이드 전환이라 이전·새 모습을 GPU 가 섞을 뿐 다시 그리지 않는다.
+    /// 바꾸는 코드와 같은 차례에 부른다. 동작 줄이기를 켰거나 창이 화면에 없으면 하지 않는다.
+    @MainActor
+    static func crossfade(_ view: NSView, duration: TimeInterval = Transition.content) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              view.window?.isVisible == true, view.window?.occlusionState.contains(.visible) == true else { return }
+        view.wantsLayer = true
+        guard let layer = view.layer else { return }
+        let transition = CATransition()
+        transition.type = .fade
+        transition.duration = duration
+        transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(transition, forKey: "explorer.crossfade")
+    }
+
     /// 버튼 바로 아래에 메뉴를 띄운다.
     @MainActor
     static func popUp(_ menu: NSMenu, below view: NSView) {
