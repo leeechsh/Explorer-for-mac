@@ -46,7 +46,7 @@ final class BrowserViewController: NSViewController {
     private var searchSortGeneration: Int?
     private var didLayoutSplit = false
     /// 탐색 창 기본 폭. Finder 사이드바와 비슷하게 좁게 둔다.
-    static let defaultNavWidth: CGFloat = 190
+    static let defaultNavWidth: CGFloat = 200
 
     // 화면 요소. 모두 lazy 다: 풀어 놓은 탭(화면을 아직 만들지 않은 컨트롤러)은 이것들을 만들지 않아야 가볍다.
     private lazy var backButton = UI.circleButton("arrow.left", tip: L("뒤로 (⌘[)"), target: self, action: #selector(goBack(_:)))

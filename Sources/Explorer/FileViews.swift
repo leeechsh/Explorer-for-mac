@@ -344,12 +344,18 @@ final class RenameEditor: NSObject, NSTextFieldDelegate {
 /// 얇은 열 머리글: 바탕은 목록과 같고 열 사이와 아래에 구분선만 둔다 (DESIGN 4장).
 @MainActor
 final class ThemedHeaderView: NSTableHeaderView {
+    /// 머리글 글자 줄의 높이.
+    static let titleHeight: CGFloat = 28
+    /// 아래 구분선과 첫 줄 사이 빈 칸. 첫 줄의 하이라이트가 구분선에 붙지 않게 한다.
+    static let bottomGap: CGFloat = Theme.Space.xs
+
     override func draw(_ dirtyRect: NSRect) {
         Theme.contentBackground.setFill()
         bounds.fill()
         super.draw(dirtyRect)
         Theme.divider.setFill()
-        NSRect(x: 0, y: isFlipped ? bounds.maxY - 1 : 0, width: bounds.width, height: 1).fill()
+        let y = isFlipped ? bounds.maxY - 1 - Self.bottomGap : Self.bottomGap
+        NSRect(x: 0, y: y, width: bounds.width, height: 1).fill()
     }
 }
 
@@ -357,10 +363,21 @@ final class ThemedHeaderView: NSTableHeaderView {
 final class ThemedHeaderCell: NSTableHeaderCell {
     /// 정렬 표시(▲) 자리를 오른쪽에 남긴다. 정렬하지 않는 좁은 열은 끈다.
     var reservesSortIndicator = true
+    /// 왼쪽 정렬 글자가 열 왼쪽에서 떨어지는 거리.
+    var titleInset: CGFloat = 10
 
-    override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
+    /// 칸에서 아래 빈 칸을 뺀 글자 줄 부분.
+    private func titleRow(_ cellFrame: NSRect, in controlView: NSView) -> NSRect {
+        var rect = cellFrame
+        rect.size.height = max(0, rect.height - ThemedHeaderView.bottomGap)
+        if !controlView.isFlipped { rect.origin.y += ThemedHeaderView.bottomGap }
+        return rect
+    }
+
+    override func draw(withFrame fullFrame: NSRect, in controlView: NSView) {
         Theme.contentBackground.setFill()
-        cellFrame.fill()
+        fullFrame.fill()
+        let cellFrame = titleRow(fullFrame, in: controlView)
         // 열 사이에만 구분선을 긋는다. 맨 오른쪽 열 끝은 비워 둔다.
         let table = (controlView as? NSTableHeaderView)?.tableView
         let isLast = table?.tableColumns.last(where: { !$0.isHidden })?.headerCell === self
@@ -368,14 +385,15 @@ final class ThemedHeaderCell: NSTableHeaderCell {
             Theme.divider.setFill()
             NSRect(x: cellFrame.maxX - 1, y: cellFrame.minY + 6, width: 1, height: cellFrame.height - 12).fill()
         }
-        drawInterior(withFrame: cellFrame, in: controlView)
+        drawInterior(withFrame: fullFrame, in: controlView)
     }
 
     override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
         draw(withFrame: cellFrame, in: controlView)
     }
 
-    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
+    override func drawInterior(withFrame fullFrame: NSRect, in controlView: NSView) {
+        let cellFrame = titleRow(fullFrame, in: controlView)
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
         style.alignment = alignment
@@ -385,8 +403,8 @@ final class ThemedHeaderCell: NSTableHeaderCell {
         ]
         let titleRect = alignment == .right
             ? NSRect(x: cellFrame.minX + 24, y: cellFrame.midY - 8, width: cellFrame.width - 24 - Theme.Space.l, height: 16)
-            : NSRect(x: cellFrame.minX + 10, y: cellFrame.midY - 8,
-                     width: cellFrame.width - (reservesSortIndicator ? 34 : 14), height: 16)
+            : NSRect(x: cellFrame.minX + titleInset, y: cellFrame.midY - 8,
+                     width: cellFrame.width - (reservesSortIndicator ? 24 : 4) - titleInset, height: 16)
         (stringValue as NSString).draw(with: titleRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                                        attributes: attributes)
         guard let table = (controlView as? NSTableHeaderView)?.tableView,

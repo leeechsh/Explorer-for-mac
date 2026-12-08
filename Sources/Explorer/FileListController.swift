@@ -103,6 +103,11 @@ final class FileListController: NSObject {
 
     // MARK: 설정
 
+    /// 줄 하이라이트가 목록 양옆에서 떨어지는 거리.
+    static let rowInset: CGFloat = Theme.Space.s
+    /// 이름 열의 아이콘(과 머리글 글자)이 목록 왼쪽에서 떨어지는 거리. 하이라이트 안쪽으로 8.
+    static let nameInset: CGFloat = rowInset + Theme.Space.s
+
     private func setUpTable() {
         tableView.listController = self
         tableView.style = .plain
@@ -110,7 +115,8 @@ final class FileListController: NSObject {
         tableView.intercellSpacing = NSSize(width: 0, height: 0)
         tableView.backgroundColor = Theme.contentBackground
         tableView.gridStyleMask = []
-        tableView.headerView = ThemedHeaderView(frame: NSRect(x: 0, y: 0, width: 0, height: 28))
+        tableView.headerView = ThemedHeaderView(
+            frame: NSRect(x: 0, y: 0, width: 0, height: ThemedHeaderView.titleHeight + ThemedHeaderView.bottomGap))
         tableView.allowsMultipleSelection = true
         tableView.allowsEmptySelection = true
         tableView.allowsColumnReordering = true
@@ -209,7 +215,10 @@ final class FileListController: NSObject {
         column.title = title
         column.width = width
         column.minWidth = 50
-        column.headerCell = ThemedHeaderCell(textCell: title)
+        let header = ThemedHeaderCell(textCell: title)
+        // 이름 열 머리글은 아래 줄의 아이콘과 왼쪽을 맞춘다.
+        if id == Column.name { header.titleInset = Self.nameInset }
+        column.headerCell = header
         if let sortKey {
             column.sortDescriptorPrototype = NSSortDescriptor(key: sortKey.rawValue, ascending: true)
         }
@@ -608,7 +617,7 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
             cell.addSubview(image)
             cell.imageView = image
             NSLayoutConstraint.activate([
-                image.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 12),
+                image.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: Self.nameInset),
                 image.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
                 image.widthAnchor.constraint(equalToConstant: 16),
                 image.heightAnchor.constraint(equalToConstant: 16),
@@ -634,6 +643,7 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
         let view = ThemedRowView()
+        view.horizontalInset = Self.rowInset
         view.isHovered = row == self.tableView.hoveredRow
         return view
     }
