@@ -216,6 +216,25 @@ Choose **Show in Finder** in the right-click menu whenever you need Finder.
 </details>
 
 <details>
+<summary><b>Can other apps' "Show in Finder" open Explorer?</b></summary>
+
+Yes, in most apps. Run this in Terminal, then quit and reopen the apps you use:
+
+```sh
+defaults write -g NSFileViewer -string com.vp.explorer
+```
+
+Explorer opens the item's folder in a new tab and selects it.
+This is a hidden macOS setting. Apps that ask Finder directly still open Finder,
+and Explorer's own **Show in Finder** always goes to Finder.
+To undo it:
+
+```sh
+defaults delete -g NSFileViewer
+```
+</details>
+
+<details>
 <summary><b>Can I open a folder in Explorer from Terminal?</b></summary>
 
 Yes.

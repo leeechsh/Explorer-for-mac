@@ -21,6 +21,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var memoryPressureSource: DispatchSourceMemoryPressure?
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Explorer 를 기본 파일 뷰어(NSFileViewer)로 정해도 Explorer 의 "Finder 에서 보기"는 Finder 로 가야 한다.
+        // 이 앱 안에서만 보이는 인자 도메인에 Finder 를 넣어 전역 설정을 덮는다. 디스크에는 쓰지 않는다.
+        let defaults = UserDefaults.standard
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments["NSFileViewer"] = "com.apple.finder"
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 탭은 자체 탭 줄로 만든다. macOS 창 탭은 끈다.
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -133,16 +142,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return menu
     }
 
-    /// Dock 아이콘에 폴더를 끌어다 놓거나 `open -a` 로 연 경우.
+    /// Dock 아이콘에 폴더나 파일을 끌어다 놓거나 `open -a` 로 연 경우. Explorer 를 기본 파일 뷰어(NSFileViewer)로
+    /// 정해 두면 다른 앱의 "Finder 에서 보기"도 같은 요청으로 온다. 두 요청은 구별되지 않으므로 폴더는 그 폴더를 열고,
+    /// 파일은 들어 있는 폴더를 열어 그 파일을 고른다. 같은 폴더의 파일들은 한 탭에서 함께 고른다.
     func application(_ application: NSApplication, open urls: [URL]) {
+        var folders: [URL] = []
+        var selections: [URL: [URL]] = [:]
         for url in urls {
-            let folder = (try? FileItem.load(url))?.isNavigable == true ? url : url.deletingLastPathComponent()
-            if let window = NSApp.keyWindow, window.browserTabs != nil {
-                openTab(in: window, at: folder)
+            let isFolder = (try? FileItem.load(url))?.isNavigable == true
+            let folder = (isFolder ? url : url.deletingLastPathComponent()).standardizedFileURL
+            if selections[folder] == nil { folders.append(folder); selections[folder] = [] }
+            if !isFolder { selections[folder]?.append(url) }
+        }
+        for folder in folders {
+            let browser = BrowserViewController(url: folder, selecting: selections[folder] ?? [])
+            if let window = NSApp.keyWindow, let tabs = window.browserTabs, !tabs.isClosed {
+                tabs.addTab(browser, after: tabs.selectedIndex)
+                window.makeKeyAndOrderFront(nil)
             } else {
-                openWindow(at: folder)
+                openWindow(with: [browser])
             }
         }
+        NSApp.activate()
     }
 
     // MARK: 창과 탭 (N8, N9)

@@ -76,8 +76,14 @@ final class BrowserViewController: NSViewController {
     private(set) var tabToolTip = ""
     private(set) var windowTitle = ""
 
-    init(url: URL) {
+    /// 처음 읽은 목록에서 고를 항목. 다른 앱의 "Finder 에서 보기"로 파일을 받았을 때 쓴다.
+    private var initialSelection: [URL]
+    /// 처음 고른 항목이 보이도록 목록을 굴린다.
+    private var revealsSelection = false
+
+    init(url: URL, selecting: [URL] = []) {
         history = NavigationHistory(start: Location.isThisMac(url) ? url : url.standardizedFileURL)
+        initialSelection = selecting.map(\.standardizedFileURL)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -228,7 +234,9 @@ final class BrowserViewController: NSViewController {
             pendingScrollOrigin = restoring.scrollOrigin
             didChangeLocation(selecting: restoring.selection)
         } else {
-            didChangeLocation(selecting: [])
+            revealsSelection = !initialSelection.isEmpty
+            didChangeLocation(selecting: initialSelection)
+            initialSelection = []
         }
     }
 
@@ -559,6 +567,10 @@ final class BrowserViewController: NSViewController {
                 if let origin = self.pendingScrollOrigin {
                     self.pendingScrollOrigin = nil
                     self.fileList.scroll(to: origin)
+                }
+                if self.revealsSelection {
+                    self.revealsSelection = false
+                    self.fileList.select(self.fileList.selectedURLs, notify: false)
                 }
                 self.fileList.showMessage(items.isEmpty ? L("이 폴더는 비어 있습니다.") : nil)
                 if let rename { self.fileList.beginRename(rename) }

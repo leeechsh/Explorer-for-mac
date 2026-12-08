@@ -216,6 +216,25 @@ Explorer 是一个独立的应用，用来代替访达窗口。
 </details>
 
 <details>
+<summary><b>能让其他应用的"在访达中显示"打开 Explorer 吗？</b></summary>
+
+大多数应用可以。在终端中运行下面的命令，然后退出并重新打开你使用的应用：
+
+```sh
+defaults write -g NSFileViewer -string com.vp.explorer
+```
+
+Explorer 会在新标签页中打开项目所在的文件夹并选中它。
+这是 macOS 的隐藏设置。直接调用访达的应用仍会打开访达，
+Explorer 自己的**在访达中显示**也始终打开访达。
+要恢复原样：
+
+```sh
+defaults delete -g NSFileViewer
+```
+</details>
+
+<details>
 <summary><b>能从终端用 Explorer 打开文件夹吗？</b></summary>
 
 可以。
