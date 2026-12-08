@@ -55,7 +55,7 @@ It is written in Swift with AppKit, starts instantly, and follows your system th
 
 ### Navigation
 - **Breadcrumb address bar.** Click a part of the path to jump there, or the `›` next to it to pick a subfolder. Type any path, including `~`, Windows-style backslashes and `%USERPROFILE%`.
-- **Tabs and windows.** Open folders in new tabs, drag to reorder, switch with <kbd>Ctrl</kbd> <kbd>Tab</kbd>. Open more windows from the menu or the Dock.
+- **Tabs and windows.** Open folders in new tabs, drag to reorder (or use **Move Tab Left/Right** in the Window menu), switch with <kbd>Ctrl</kbd> <kbd>Tab</kbd>. Open more windows from the menu or the Dock.
 - **Navigation pane** with Home, Quick access, and Locations: This Mac with its drives, cloud drives and Trash.
 - **Quick access.** Pin a folder by dragging it in or from the right-click menu, and drag pinned folders to reorder them.
 - **This Mac view.** Standard folders and every drive with its free space, like This PC on Windows. External and network drives can be ejected from the pane.
@@ -279,8 +279,8 @@ Releases are built by [GitHub Actions](.github/workflows/release.yml).
 2. Tag the commit and push the tag:
 
    ```sh
-   git tag v1.4.0
-   git push origin v1.4.0
+   git tag v1.6.0
+   git push origin v1.6.0
    ```
 
 The workflow runs the tests, builds a DMG and a zip for each of `arm64` and `x86_64`, and publishes them with `SHA256SUMS.txt` as a GitHub release.
