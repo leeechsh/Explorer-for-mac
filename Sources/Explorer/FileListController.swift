@@ -30,7 +30,12 @@ final class FileListController: NSObject {
     private let messageButton = ThemedButton(title: "", symbol: nil, target: nil, action: nil)
     private var messageAction: (() -> Void)?
 
-    private(set) var items: [FileItem] = []
+    /// 목록이 보여 주는 항목. 표·아이콘 보기의 줄은 이것을 읽는다.
+    private var shown: [FileItem] = []
+    /// 화면을 멈춰 둔 동안 받은 항목. 화면은 이전 줄을 그대로 보이고, 이 항목은 멈춤을 풀 때 넣는다.
+    private var pending: (items: [FileItem], selecting: [URL])?
+    /// 지금 폴더의 항목. 화면을 멈춰 둔 동안에는 아직 보이지 않는 새 항목(대개 빈 목록)이다.
+    var items: [FileItem] { pending?.items ?? shown }
     var mode: ViewMode = .details { didSet { if oldValue != mode { applyMode(from: oldValue) } } }
     var showExtensions = true
     var showsFolderColumn = false {
@@ -197,7 +202,7 @@ final class FileListController: NSObject {
     /// 이름 열에 보이는 내용의 폭: 앞 여백 12, 아이콘 16, 간격 8, 이름, 뒤 여백 20. 항목이 많으면 앞쪽 2000개만 잰다.
     private var nameContentWidth: CGFloat {
         let font = NSFont.systemFont(ofSize: Theme.Font.body)
-        let widest = items.prefix(2000).reduce(CGFloat(0)) { widest, item in
+        let widest = shown.prefix(2000).reduce(CGFloat(0)) { widest, item in
             max(widest, (displayName(item) as NSString).size(withAttributes: [.font: font]).width)
         }
         return (12 + 16 + 8 + widest + 20).rounded(.up)
@@ -250,7 +255,7 @@ final class FileListController: NSObject {
 
     /// 보기를 바꾼다. 선택은 바꾸기 전 보기(previous)에서 읽어 새 보기로 옮긴다 (M4).
     private func applyMode(from previous: ViewMode) {
-        let selection = selectedIndexes(in: previous).filter { $0 < items.count }.map { items[$0].url }
+        let selection = selectedIndexes(in: previous).filter { $0 < shown.count }.map { shown[$0].url }
         let hadFocus = containerView.window.map { isFocused(in: $0) } ?? false
         cancelRename()
         tableScroll.isHidden = mode != .details
@@ -283,33 +288,45 @@ final class FileListController: NSObject {
 
     // MARK: 항목
 
-    /// 다른 폴더로 옮길 때 지금 모습을 그림으로 덮어 둔다. 그 아래에서 목록을 비우고 새 폴더를 읽어도
-    /// 빈 목록이 그려지지 않는다. 그림은 누르기와 끌기를 받아 이전 폴더 항목에 손댈 수 없게 한다.
-    private var freezeView: FrozenListView?
+    /// 다른 폴더로 옮길 때 지금 줄을 그대로 둔 채 화면을 멈춘다. 그 사이 항목을 비우고 새 폴더를 읽어도
+    /// 빈 목록이 그려지지 않는다. 멈춘 동안 items·선택 항목은 새 폴더 기준(대개 빈 목록)이라 명령이 이전 폴더
+    /// 항목에 가지 않고, 덮개가 누르기와 끌기를 받아 이전 줄에 손댈 수 없게 한다.
+    /// 화면을 그림으로 떠 두지 않으므로 이동할 때마다 창 크기만 한 비트맵을 만들지 않는다. 그런 비트맵은
+    /// 놓아도 메모리 할당기와 Core Animation 이 그 자리를 붙잡고 있어 이동을 거듭하면 사용량이 크게 불어났다.
+    private var inputBlocker: ListInputBlocker?
 
     func freezeDisplay() {
-        guard freezeView == nil, !containerView.isHidden, containerView.window != nil,
-              containerView.bounds.width > 0, containerView.bounds.height > 0,
-              let rep = containerView.bitmapImageRepForCachingDisplay(in: containerView.bounds) else { return }
-        containerView.cacheDisplay(in: containerView.bounds, to: rep)
-        guard let image = rep.cgImage else { return }
-        let cover = FrozenListView(image: image, scale: CGFloat(rep.pixelsWide) / containerView.bounds.width)
-        cover.frame = containerView.bounds
-        containerView.addSubview(cover, positioned: .above, relativeTo: nil)
-        freezeView = cover
+        guard inputBlocker == nil, !containerView.isHidden, containerView.window != nil else { return }
+        let blocker = ListInputBlocker()
+        blocker.frame = containerView.bounds
+        containerView.addSubview(blocker, positioned: .above, relativeTo: nil)
+        inputBlocker = blocker
     }
 
-    /// 덮어 둔 그림을 걷는다. 새 목록을 넣은 같은 차례에 부르면 그 사이 모습이 그려지지 않는다.
+    /// 멈춤을 풀고 그동안 받은 항목을 넣는다. 새 목록을 넣는 같은 차례에 부르면 그 사이 모습이 그려지지 않는다.
     func thawDisplay() {
-        freezeView?.removeFromSuperview()
-        freezeView = nil
+        guard let blocker = inputBlocker else { return }
+        blocker.removeFromSuperview()
+        inputBlocker = nil
+        if let pending {
+            self.pending = nil
+            show(pending.items, selecting: pending.selecting)
+        }
     }
 
-    var isDisplayFrozen: Bool { freezeView != nil }
+    var isDisplayFrozen: Bool { inputBlocker != nil }
 
     func setItems(_ newItems: [FileItem], selecting urls: [URL]) {
         if isRenaming { cancelRename() }
-        items = newItems
+        if isDisplayFrozen {
+            pending = (newItems, urls)
+            return
+        }
+        show(newItems, selecting: urls)
+    }
+
+    private func show(_ newItems: [FileItem], selecting urls: [URL]) {
+        shown = newItems
         suppressSelectionCallback = true
         // 보이는 보기만 다시 그린다. 숨은 보기는 보기를 바꿀 때 채우고 선택도 그때 옮긴다 (M8).
         if mode == .details { tableView.reloadData() } else { collectionView.reloadData() }
@@ -404,14 +421,14 @@ final class FileListController: NSObject {
     /// 잘라내기·숨김 상태에 따른 흐림(V8)만 다시 칠한다. 선택은 그대로 둔다.
     func refreshItemAppearance() {
         tableView.enumerateAvailableRowViews { rowView, row in
-            guard row < self.items.count else { return }
-            let alpha = itemAlpha(self.items[row])
+            guard row < self.shown.count else { return }
+            let alpha = itemAlpha(self.shown[row])
             for column in 0..<rowView.numberOfColumns {
                 (rowView.view(atColumn: column) as? NSView)?.alphaValue = alpha
             }
         }
-        for indexPath in collectionView.indexPathsForVisibleItems() where indexPath.item < items.count {
-            collectionView.item(at: indexPath)?.view.alphaValue = itemAlpha(items[indexPath.item])
+        for indexPath in collectionView.indexPathsForVisibleItems() where indexPath.item < shown.count {
+            collectionView.item(at: indexPath)?.view.alphaValue = itemAlpha(shown[indexPath.item])
         }
     }
 
@@ -440,9 +457,9 @@ final class FileListController: NSObject {
         } else {
             visible = collectionView.indexPathsForVisibleItems().map(\.item).sorted()
         }
-        let first = visible.filter { $0 < items.count }
+        let first = visible.filter { $0 < shown.count }
         let firstSet = Set(first)
-        return first.map { items[$0].url } + items.indices.filter { !firstSet.contains($0) }.map { items[$0].url }
+        return first.map { shown[$0].url } + shown.indices.filter { !firstSet.contains($0) }.map { shown[$0].url }
     }
 
     func clearCloudStatuses() {
@@ -469,12 +486,12 @@ final class FileListController: NSObject {
     private func refreshCloudStatusCells(_ urls: Set<URL>?) {
         if let column = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.status }) {
             tableView.enumerateAvailableRowViews { rowView, row in
-                guard row < self.items.count, urls?.contains(self.items[row].url) ?? true else { return }
-                (rowView.view(atColumn: column) as? CloudStatusCellView)?.configure(self.cloudStatuses[self.items[row].url])
+                guard row < self.shown.count, urls?.contains(self.shown[row].url) ?? true else { return }
+                (rowView.view(atColumn: column) as? CloudStatusCellView)?.configure(self.cloudStatuses[self.shown[row].url])
             }
         }
-        for indexPath in collectionView.indexPathsForVisibleItems() where indexPath.item < items.count {
-            let url = items[indexPath.item].url
+        for indexPath in collectionView.indexPathsForVisibleItems() where indexPath.item < shown.count {
+            let url = shown[indexPath.item].url
             guard urls?.contains(url) ?? true else { continue }
             (collectionView.item(at: indexPath) as? FileIconItem)?.setCloudStatus(cloudStatuses[url])
         }
@@ -560,11 +577,11 @@ final class FileListController: NSObject {
 // MARK: - 자세히 보기
 
 extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
-    func numberOfRows(in tableView: NSTableView) -> Int { items.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard let column = tableColumn, row < items.count else { return nil }
-        let item = items[row]
+        guard let column = tableColumn, row < shown.count else { return nil }
+        let item = shown[row]
         let id = column.identifier
         if id == Column.status {
             let cell = (tableView.makeView(withIdentifier: id, owner: nil) as? CloudStatusCellView) ?? {
@@ -660,8 +677,8 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
 
     /// V9 타이핑 이동은 NSTableView 기본 기능에 표시 이름을 넘긴다.
     func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
-        guard tableColumn?.identifier == Column.name, row < items.count else { return nil }
-        return displayName(items[row])
+        guard tableColumn?.identifier == Column.name, row < shown.count else { return nil }
+        return displayName(shown[row])
     }
 }
 
@@ -669,14 +686,14 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
 
 extension FileListController: NSCollectionViewDataSource, NSCollectionViewDelegate {
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
-        items.count
+        shown.count
     }
 
     func collectionView(_ collectionView: NSCollectionView,
                         itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let view = collectionView.makeItem(withIdentifier: FileIconItem.identifier, for: indexPath)
-        if let cell = view as? FileIconItem, indexPath.item < items.count {
-            let item = items[indexPath.item]
+        if let cell = view as? FileIconItem, indexPath.item < shown.count {
+            let item = shown[indexPath.item]
             cell.configure(name: displayName(item), icon: IconCache.shared.icon(for: item.url),
                            mode: mode, alpha: itemAlpha(item), cloudStatus: cloudStatuses[item.url])
         }
@@ -692,15 +709,11 @@ extension FileListController: NSCollectionViewDataSource, NSCollectionViewDelega
     }
 }
 
-/// 폴더를 옮기는 동안 이전 목록 모습을 보여 주는 그림. 마우스를 모두 받아 아래 목록에 닿지 않게 한다.
+/// 폴더를 옮기는 동안 이전 줄 위에 덮는 투명한 막. 마우스를 모두 받아 아래 목록에 닿지 않게 한다.
 @MainActor
-final class FrozenListView: NSView {
-    init(image: CGImage, scale: CGFloat) {
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.contents = image
-        layer?.contentsScale = scale
-        layer?.contentsGravity = .topLeft
+final class ListInputBlocker: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
         autoresizingMask = [.width, .height]
     }
 

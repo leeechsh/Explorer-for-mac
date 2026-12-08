@@ -133,7 +133,7 @@ enum UI {
     }
 }
 
-/// 백그라운드에서 그린 아이콘. 다 그린 뒤에는 읽기만 하므로 다른 스레드로 넘겨도 된다.
+/// 백그라운드에서 찾은 아이콘. 찾은 뒤에는 읽기만 하므로 다른 스레드로 넘겨도 된다.
 struct PrerenderedIcons: @unchecked Sendable {
     let images: [(String, NSImage)]
 }
@@ -161,17 +161,13 @@ final class IconCache {
         for (key, image) in icons.images where cache[key] == nil { cache[key] = image }
     }
 
-    /// 시스템 아이콘은 처음 그릴 때 따로 렌더링된다. 그 사이 목록은 이름만 바뀌고 아이콘은 한 박자 늦게,
-    /// 다시 쓰는 줄에서는 이전 폴더의 아이콘이 잠깐 보인다. 처음 보이는 줄의 아이콘을 백그라운드에서 미리 그려 둔다.
-    nonisolated static func prerender(_ urls: [URL], side: CGFloat) -> PrerenderedIcons {
-        var images: [(String, NSImage)] = []
-        for url in urls {
-            let image = NSWorkspace.shared.icon(forFile: url.path)
-            var rect = NSRect(x: 0, y: 0, width: side * 2, height: side * 2)
-            _ = image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
-            images.append((url.path, image))
-        }
-        return PrerenderedIcons(images: images)
+    /// 시스템 아이콘을 찾는 일은 파일마다 Launch Services 에 묻느라 느리다. 목록을 넣을 때 하면 이름만 먼저 바뀌고
+    /// 아이콘은 한 박자 늦게, 다시 쓰는 줄에서는 이전 폴더의 아이콘이 잠깐 보인다. 처음 보이는 줄의 아이콘을
+    /// 백그라운드에서 미리 찾아 둔다.
+    /// 여기서 비트맵으로 그려 두지는 않는다. 그리는 일은 화면에 그릴 때 해도 충분히 빠르고, 백그라운드에서
+    /// 그리면 아이콘마다 큰 렌더링 버퍼가 남아 폴더를 옮겨 다닐수록 메모리가 100MB 넘게 늘었다.
+    nonisolated static func prerender(_ urls: [URL]) -> PrerenderedIcons {
+        PrerenderedIcons(images: urls.map { ($0.path, NSWorkspace.shared.icon(forFile: $0.path)) })
     }
 
 }

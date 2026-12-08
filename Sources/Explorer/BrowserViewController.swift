@@ -451,15 +451,6 @@ final class BrowserViewController: NSViewController {
         reload()
     }
 
-    /// 보기마다 아이콘 한 변 (포인트).
-    private static func iconSide(for mode: ViewMode) -> CGFloat {
-        switch mode {
-        case .details, .list: return 16
-        case .mediumIcons: return 48
-        case .largeIcons: return 96
-        }
-    }
-
     /// 직전에 위치를 옮긴 시각. 연달아 옮기면 전환을 섞지 않는다.
     private var lastNavigationAt: CFTimeInterval = 0
     /// 이번 이동에서 목록을 섞어 바꿀지. 연달아 옮기는 중이면 false.
@@ -543,13 +534,13 @@ final class BrowserViewController: NSViewController {
         let url = currentURL
         let showHidden = state.showHidden
         let order = sortOrder
-        // 새 위치면 처음 보일 줄의 아이콘을 미리 그린다. 같은 폴더를 다시 읽을 때는 이미 캐시에 있다.
-        let iconSide: CGFloat? = fileList.isDisplayFrozen ? Self.iconSide(for: viewMode) : nil
+        // 새 위치면 처음 보일 줄의 아이콘을 미리 찾아 둔다. 같은 폴더를 다시 읽을 때는 이미 캐시에 있다.
+        let prerendersIcons = fileList.isDisplayFrozen
         Task { [weak self] in
             let (result, icons) = await Task.detached(priority: .userInitiated) { () -> (Result<[FileItem], Error>, PrerenderedIcons?) in
                 let result = Result { FileSorter.sorted(try DirectoryLister.contents(of: url, showHidden: showHidden), by: order) }
-                guard let iconSide, case .success(let items) = result else { return (result, nil) }
-                return (result, IconCache.prerender(items.prefix(60).map(\.url), side: iconSide))
+                guard prerendersIcons, case .success(let items) = result else { return (result, nil) }
+                return (result, IconCache.prerender(items.prefix(60).map(\.url)))
             }.value
             guard let self, generation == self.loadGeneration else { return }
             if let icons { IconCache.shared.store(icons) }
