@@ -1,6 +1,6 @@
 import AppKit
 
-/// 명령 모음: "새로 만들기" 강조 버튼, 잘라내기·복사·붙여넣기·이름 바꾸기·삭제 아이콘 묶음, 구분선,
+/// 명령 모음: "새로 만들기 ▾", 잘라내기·복사·붙여넣기·이름 바꾸기·삭제 아이콘 묶음, 구분선,
 /// "정렬 ▾" "보기 ▾" "···" 순서 (DESIGN 1장). 바탕은 주소 줄과 같고 위 구분선이 없어 한 덩어리로 보인다.
 /// 아래 구분선 하나가 도구 영역과 본문을 나눈다 (DESIGN 6장).
 @MainActor
@@ -19,13 +19,8 @@ final class CommandBar: FillView {
         bottomDivider = true
         typealias B = BrowserViewController
 
-        newButton = ThemedButton(title: L("새로 만들기"), symbol: Theme.symbol("plus", L("새로 만들기"), size: 12, weight: .semibold),
-                                 target: self, action: #selector(showNewMenu(_:)))
-        newButton.isAccent = true
-        newButton.showsMenuIndicator = true
-        newButton.horizontalPadding = 12
-        newButton.fixedHeight = Self.buttonHeight
-        newButton.font = .systemFont(ofSize: Theme.Font.body, weight: .medium)
+        // "새로 만들기" 도 정렬·보기와 같은 모양의 메뉴 버튼이다. 강조 바탕을 두지 않는다.
+        newButton = textButton(L("새로 만들기"), symbol: "plus", action: #selector(showNewMenu(_:)))
         cutButton = UI.toolButton("scissors", tip: L("잘라내기 (⌘X)"), target: browser, action: #selector(B.cut(_:)))
         copyButton = UI.toolButton("doc.on.doc", tip: L("복사 (⌘C)"), target: browser, action: #selector(B.copy(_:)))
         pasteButton = UI.toolButton("doc.on.clipboard", tip: L("붙여넣기 (⌘V)"), target: browser, action: #selector(B.paste(_:)))
@@ -40,7 +35,7 @@ final class CommandBar: FillView {
         for button in [cutButton, copyButton, pasteButton, renameButton, deleteButton, moreButton] as [ThemedButton] {
             button.fixedSize = NSSize(width: Self.buttonHeight, height: Self.buttonHeight)
         }
-        for button in [sortButton, viewButton] { button.fixedHeight = Self.buttonHeight; button.horizontalPadding = 10 }
+        for button in [newButton!, sortButton, viewButton] { button.fixedHeight = Self.buttonHeight; button.horizontalPadding = 10 }
         let stack = NSStackView(views: [newButton, separator(), cutButton, copyButton, pasteButton, renameButton,
                                         deleteButton, separator(), sortButton, viewButton, separator(), moreButton])
         stack.orientation = .horizontal
