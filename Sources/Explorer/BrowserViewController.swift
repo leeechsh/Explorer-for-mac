@@ -467,8 +467,11 @@ final class BrowserViewController: NSViewController {
 
     /// 위치를 옮길 때 부른다. 연달아 옮기는 중이면 진행 중인 전환도 거둔다.
     private func noteNavigation() {
-        animatesNextSwap = !UI.isRapid(since: &lastNavigationAt)
-        if !animatesNextSwap {
+        let rapid = UI.isRapid(since: &lastNavigationAt)
+        // 탭을 처음 채울 때는 탭 전환이 화면 전체를 한 번 섞어 바꾼다. 안에서 목록을 또 섞으면 두 전환이 겹쳐
+        // 목록 줄이 주소 줄·머리글보다 늦게, 흐리게 나타났다가 끝에 한꺼번에 진해진다.
+        animatesNextSwap = hasLoadedContents && !rapid
+        if rapid {
             UI.cancelCrossfade(fileList.containerView)
             UI.cancelCrossfade(centerContainer)
         }
