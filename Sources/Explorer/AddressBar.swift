@@ -370,6 +370,12 @@ final class SearchBox: NSView {
     private var isExpanded = false {
         didSet {
             guard isExpanded != oldValue, !compactWidth.isEmpty else { return }
+            // 창이 화면에 없으면 움직임 없이 바로 바꾼다. 첫 배치 전에 애니메이션하면 상자가 제자리로 날아든다.
+            guard window?.isVisible == true else {
+                NSLayoutConstraint.deactivate(isExpanded ? compactWidth : expandedWidth)
+                NSLayoutConstraint.activate(isExpanded ? expandedWidth : compactWidth)
+                return
+            }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.18
                 context.allowsImplicitAnimation = true

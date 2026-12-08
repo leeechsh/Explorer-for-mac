@@ -65,6 +65,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     }
 
     override func showWindow(_ sender: Any?) {
+        // 첫 탭은 창에 붙기 전에 보여져 포커스를 두지 못했다. 그대로 띄우면 AppKit 이 키 뷰 순서의 첫 칸인
+        // 검색 상자에 포커스를 주고, 검색 상자가 넓어졌다가 파일 목록으로 포커스가 옮겨 갈 때 다시 줄어든다.
+        if let window, window.firstResponder === window { tabs.selectedBrowser?.restoreFocus() }
         super.showWindow(sender)
         positionTrafficLights()
         DispatchQueue.main.async { [weak self] in self?.positionTrafficLights() }
