@@ -115,7 +115,8 @@ struct PrerenderedIcons: @unchecked Sendable {
     let images: [(String, NSImage)]
 }
 
-/// 파일 아이콘 캐시 (V10). 일반 폴더는 노란 폴더(FolderIcon), 패키지·볼륨·파일은 시스템 아이콘이다.
+/// 파일 아이콘 캐시 (V10). 폴더·패키지·볼륨·파일 모두 Finder 와 같은 시스템 아이콘을 쓴다.
+/// 사용자가 Finder 에서 정한 폴더 아이콘·색과 표준 폴더(문서·다운로드 등)의 기호도 그대로 보인다.
 @MainActor
 final class IconCache {
     static let shared = IconCache()
@@ -124,8 +125,7 @@ final class IconCache {
     func icon(for url: URL) -> NSImage {
         let key = url.path
         if let image = cache[key] { return image }
-        let image = Self.isPlainFolder(url) ? FolderIcon.image(glyph: FolderIcon.glyph(for: url))
-            : NSWorkspace.shared.icon(forFile: key)
+        let image = NSWorkspace.shared.icon(forFile: key)
         if cache.count > 4000 { cache.removeAll() }
         cache[key] = image
         return image
@@ -142,7 +142,7 @@ final class IconCache {
     /// 다시 쓰는 줄에서는 이전 폴더의 아이콘이 잠깐 보인다. 처음 보이는 줄의 아이콘을 백그라운드에서 미리 그려 둔다.
     nonisolated static func prerender(_ urls: [URL], side: CGFloat) -> PrerenderedIcons {
         var images: [(String, NSImage)] = []
-        for url in urls where !isPlainFolder(url) {
+        for url in urls {
             let image = NSWorkspace.shared.icon(forFile: url.path)
             var rect = NSRect(x: 0, y: 0, width: side * 2, height: side * 2)
             _ = image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
@@ -151,15 +151,6 @@ final class IconCache {
         return PrerenderedIcons(images: images)
     }
 
-    /// 패키지도 볼륨 루트도 링크도 아닌 디렉터리.
-    nonisolated private static func isPlainFolder(_ url: URL) -> Bool {
-        guard url.isFileURL,
-              let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isVolumeKey,
-                                                             .isSymbolicLinkKey])
-        else { return false }
-        return values.isDirectory == true && values.isPackage != true && values.isVolume != true
-            && values.isSymbolicLink != true
-    }
 }
 
 @MainActor
