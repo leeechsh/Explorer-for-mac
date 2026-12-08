@@ -68,10 +68,19 @@ enum UI {
         return field
     }
 
-    /// 화면 전환 길이. 짧게 두어 이동이 느려지지 않게 한다.
+    /// 화면 전환 길이. 자주 하는 이동일수록 짧게, 배치가 크게 바뀌는 드문 전환은 조금 길게 둔다.
+    /// 폴더 이동의 전환은 폴더를 읽는 시간 뒤에 붙으므로 특히 짧게 둔다.
     enum Transition {
+        /// 폴더 이동과 "불러오는 중" 표시.
+        nonisolated static let navigation: TimeInterval = 0.12
+        /// 탭 전환. 내용이 대개 이미 준비되어 있다.
+        nonisolated static let tab: TimeInterval = 0.10
+        /// 내 Mac 화면 들어가고 나가기.
         nonisolated static let content: TimeInterval = 0.16
-        nonisolated static let tab: TimeInterval = 0.12
+        /// 자세히·아이콘 보기 전환, 미리 보기 창 열고 닫기처럼 배치 전체가 바뀌는 전환.
+        nonisolated static let layout: TimeInterval = 0.20
+        /// 이 간격 안에 다시 옮기면(연달아 누르기, 키 반복) 섞지 않고 바로 바꾼다.
+        nonisolated static let rapidInterval: TimeInterval = 0.3
     }
 
     /// 다음 그리기에서 이 뷰의 내용이 바뀌면 이전 모습에서 새 모습으로 부드럽게 바꾼다.
@@ -88,6 +97,20 @@ enum UI {
         transition.duration = duration
         transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         layer.add(transition, forKey: "explorer.crossfade")
+    }
+
+    /// 진행 중인 전환을 거두어 지금 모습을 바로 보인다. 연달아 옮길 때 이전 전환이 남아 번지지 않게 한다.
+    @MainActor
+    static func cancelCrossfade(_ view: NSView) {
+        view.layer?.removeAnimation(forKey: "explorer.crossfade")
+    }
+
+    /// 연달아 하는 조작인지 가린다. 직전 조작 시각을 받아 이번 시각으로 바꾸고, 간격이 짧았으면 true.
+    @MainActor
+    static func isRapid(since last: inout CFTimeInterval) -> Bool {
+        let now = CACurrentMediaTime()
+        defer { last = now }
+        return now - last < Transition.rapidInterval
     }
 
     /// 버튼 바로 아래에 메뉴를 띄운다.

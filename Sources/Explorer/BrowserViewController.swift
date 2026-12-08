@@ -460,12 +460,26 @@ final class BrowserViewController: NSViewController {
         }
     }
 
+    /// 직전에 위치를 옮긴 시각. 연달아 옮기면 전환을 섞지 않는다.
+    private var lastNavigationAt: CFTimeInterval = 0
+    /// 이번 이동에서 목록을 섞어 바꿀지. 연달아 옮기는 중이면 false.
+    private var animatesNextSwap = true
+
+    /// 위치를 옮길 때 부른다. 연달아 옮기는 중이면 진행 중인 전환도 거둔다.
+    private func noteNavigation() {
+        animatesNextSwap = !UI.isRapid(since: &lastNavigationAt)
+        if !animatesNextSwap {
+            UI.cancelCrossfade(fileList.containerView)
+            UI.cancelCrossfade(centerContainer)
+        }
+    }
+
     /// 새 폴더가 이만큼 안에 읽히면 빈 목록과 "불러오는 중…" 을 보이지 않고 바로 바꾼다.
     static let loadingRevealDelay: TimeInterval = 0.15
 
     /// 읽는 데 시간이 걸린다. 덮어 둔 이전 모습을 걷고 빈 목록과 "불러오는 중…" 을 보인다.
     private func showLoading() {
-        UI.crossfade(fileList.containerView)
+        if animatesNextSwap { UI.crossfade(fileList.containerView, duration: UI.Transition.navigation) }
         fileList.thawDisplay()
         statusBar.setActivity(L("불러오는 중…"))
         updateStatus()
@@ -477,7 +491,10 @@ final class BrowserViewController: NSViewController {
         watcher = nil
         loadGeneration += 1
         if isThisMac {
-            if thisMacView.isHidden { UI.crossfade(centerContainer) }
+            if thisMacView.isHidden {
+                noteNavigation()
+                if animatesNextSwap { UI.crossfade(centerContainer) }
+            }
             fileList.thawDisplay()
             thisMacView.reload()
             thisMacView.isHidden = false
@@ -495,6 +512,7 @@ final class BrowserViewController: NSViewController {
         let key = Location.key(currentURL)
         let generation = loadGeneration
         if listedLocation != key {
+            noteNavigation()
             listedLocation = nil
             // 목록은 바로 비우되, 보이는 모습은 잠시 그대로 둔다. 금방 읽히는 폴더에서 빈 목록과
             // "불러오는 중…" 이 한 번 그려졌다 사라지며 깜박이지 않게 한다. 오래 걸리면 그때 보인다.
@@ -515,7 +533,7 @@ final class BrowserViewController: NSViewController {
                 showLoading()
             }
         }
-        if !thisMacView.isHidden { UI.crossfade(centerContainer) }
+        if !thisMacView.isHidden, animatesNextSwap { UI.crossfade(centerContainer) }
         thisMacView.isHidden = true
         fileList.containerView.isHidden = false
 
@@ -533,7 +551,9 @@ final class BrowserViewController: NSViewController {
             guard let self, generation == self.loadGeneration else { return }
             if let icons { IconCache.shared.store(icons) }
             // 새 위치면 이전 목록(또는 "불러오는 중") 모습에서 새 목록으로 부드럽게 넘어간다. 같은 폴더를 다시 읽을 때는 바로 바꾼다.
-            if self.listedLocation != key { UI.crossfade(self.fileList.containerView) }
+            if self.listedLocation != key, self.animatesNextSwap {
+                UI.crossfade(self.fileList.containerView, duration: UI.Transition.navigation)
+            }
             self.listedLocation = key
             self.statusBar.setActivity(nil)
             // 아래에서 새 목록을 넣는 같은 차례에 덮개를 걷는다.
@@ -915,7 +935,7 @@ final class BrowserViewController: NSViewController {
     }
 
     func setViewMode(_ mode: ViewMode) {
-        if mode != viewMode { UI.crossfade(fileList.containerView) }
+        if mode != viewMode { UI.crossfade(fileList.containerView, duration: UI.Transition.layout) }
         viewMode = mode
         fileList.mode = mode
         statusBar.setMode(mode)
@@ -929,7 +949,7 @@ final class BrowserViewController: NSViewController {
 
     func setPreviewVisible(_ visible: Bool) {
         // 분할 폭을 한 프레임씩 옮기면 목록을 매번 다시 배치해야 한다. 이전·새 배치를 섞어 가볍게 넘어간다.
-        if visible != previewVisible { UI.crossfade(splitView) }
+        if visible != previewVisible { UI.crossfade(splitView, duration: UI.Transition.layout) }
         previewVisible = visible
         previewPane.isHidden = !visible
         if visible {

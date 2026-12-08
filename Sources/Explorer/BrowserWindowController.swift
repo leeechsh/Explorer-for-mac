@@ -306,6 +306,17 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         action()
     }
 
+    /// 직전에 탭을 바꾼 시각. ⌃Tab 을 누르고 있는 것처럼 연달아 바꾸면 섞지 않고 바로 바꾼다.
+    private var lastTabSwapAt: CFTimeInterval = 0
+
+    private func fadeTabSwap() {
+        if UI.isRapid(since: &lastTabSwapAt) {
+            UI.cancelCrossfade(container)
+        } else {
+            UI.crossfade(container, duration: UI.Transition.tab)
+        }
+    }
+
     private func showSelected(focus: Bool) {
         guard isViewLoaded else { return }
         revealGeneration += 1
@@ -328,7 +339,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
             let generation = revealGeneration
             pendingReveal = { [weak self, weak browser] in
                 guard let browser else { return }
-                if let container = self?.container { UI.crossfade(container, duration: UI.Transition.tab) }
+                if let self { self.fadeTabSwap() }
                 browser.view.alphaValue = 1
                 removeOutgoing(keeping: browser.view)
             }
@@ -339,7 +350,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
             }
         } else {
             // 다른 탭 화면에서 넘어오면 짧게 섞어 바꾼다. 같은 탭을 다시 보일 때는 그대로 둔다.
-            if outgoing.contains(where: { $0 !== browser.view }) { UI.crossfade(container, duration: UI.Transition.tab) }
+            if outgoing.contains(where: { $0 !== browser.view }) { fadeTabSwap() }
             browser.view.alphaValue = 1
             removeOutgoing(keeping: browser.view)
         }
