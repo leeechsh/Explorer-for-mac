@@ -201,6 +201,17 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
             let folders = await Task.detached(priority: .userInitiated) { NavNode.readFolders(url) }.value
             guard let self, let node else { return }
             node.isLoading = false
+            // 하위 폴더가 그대로면(파일만 바뀌었으면) 다시 그리지 않는다. 다시 넣으면 펼침이 접혔다 펴지며 깜박인다.
+            let unchanged = node.children != nil
+                && node.loadedChildren.map { $0.url.map(Location.key) } == folders.map { Location.key($0.url) }
+                && node.loadedChildren.map(\.title) == folders.map(\.name)
+            if unchanged {
+                if node.needsReload {
+                    node.needsReload = false
+                    self.reloadChildren(of: node)
+                }
+                return
+            }
             let wasExpanded = self.outline.isItemExpanded(node)
             var previous: [String: NavNode] = [:]
             var expanded = Set<String>()

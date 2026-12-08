@@ -88,6 +88,11 @@ enum UI {
     }
 }
 
+/// 백그라운드에서 그린 아이콘. 다 그린 뒤에는 읽기만 하므로 다른 스레드로 넘겨도 된다.
+struct PrerenderedIcons: @unchecked Sendable {
+    let images: [(String, NSImage)]
+}
+
 /// 파일 아이콘 캐시 (V10). 일반 폴더는 노란 폴더(FolderIcon), 패키지·볼륨·파일은 시스템 아이콘이다.
 @MainActor
 final class IconCache {
@@ -106,8 +111,26 @@ final class IconCache {
 
     func invalidate() { cache.removeAll() }
 
+    /// 백그라운드에서 미리 그린 아이콘을 넣는다. 이미 있는 것은 그대로 둔다.
+    func store(_ icons: PrerenderedIcons) {
+        for (key, image) in icons.images where cache[key] == nil { cache[key] = image }
+    }
+
+    /// 시스템 아이콘은 처음 그릴 때 따로 렌더링된다. 그 사이 목록은 이름만 바뀌고 아이콘은 한 박자 늦게,
+    /// 다시 쓰는 줄에서는 이전 폴더의 아이콘이 잠깐 보인다. 처음 보이는 줄의 아이콘을 백그라운드에서 미리 그려 둔다.
+    nonisolated static func prerender(_ urls: [URL], side: CGFloat) -> PrerenderedIcons {
+        var images: [(String, NSImage)] = []
+        for url in urls where !isPlainFolder(url) {
+            let image = NSWorkspace.shared.icon(forFile: url.path)
+            var rect = NSRect(x: 0, y: 0, width: side * 2, height: side * 2)
+            _ = image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+            images.append((url.path, image))
+        }
+        return PrerenderedIcons(images: images)
+    }
+
     /// 패키지도 볼륨 루트도 링크도 아닌 디렉터리.
-    private static func isPlainFolder(_ url: URL) -> Bool {
+    nonisolated private static func isPlainFolder(_ url: URL) -> Bool {
         guard url.isFileURL,
               let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isVolumeKey,
                                                              .isSymbolicLinkKey])

@@ -290,6 +290,7 @@ final class BrowserViewController: NSViewController {
         NotificationCenter.default.removeObserver(self)
         // 닫힌 탭의 항목 목록을 바로 놓는다. AppKit 이 닫힌 창을 한동안 붙잡고 있어(NSApp 의 이전 키 창,
         // 끌어 놓기 등록 등) 이 컨트롤러가 늦게 해제되더라도 큰 폴더의 목록이 메모리에 남지 않게 한다.
+        fileList.thawDisplay()
         rawItems = []
         pendingResults = []
         fileList.setItems([], selecting: [])
@@ -450,12 +451,32 @@ final class BrowserViewController: NSViewController {
         reload()
     }
 
+    /// 보기마다 아이콘 한 변 (포인트).
+    private static func iconSide(for mode: ViewMode) -> CGFloat {
+        switch mode {
+        case .details, .list: return 16
+        case .mediumIcons: return 48
+        case .largeIcons: return 96
+        }
+    }
+
+    /// 새 폴더가 이만큼 안에 읽히면 빈 목록과 "불러오는 중…" 을 보이지 않고 바로 바꾼다.
+    static let loadingRevealDelay: TimeInterval = 0.15
+
+    /// 읽는 데 시간이 걸린다. 덮어 둔 이전 모습을 걷고 빈 목록과 "불러오는 중…" 을 보인다.
+    private func showLoading() {
+        fileList.thawDisplay()
+        statusBar.setActivity(L("불러오는 중…"))
+        updateStatus()
+    }
+
     private func loadCurrent(selecting: [URL], rename: URL? = nil) {
         guard !isClosed else { return }
         watcher?.stop()
         watcher = nil
         loadGeneration += 1
         if isThisMac {
+            fileList.thawDisplay()
             thisMacView.reload()
             thisMacView.isHidden = false
             fileList.containerView.isHidden = true
@@ -470,33 +491,52 @@ final class BrowserViewController: NSViewController {
         // 다른 위치로 왔으면 새 목록을 읽기 전에 이전 목록과 선택을 비운다.
         // 그래야 느린 폴더를 읽는 동안 삭제·잘라내기 같은 명령이 이전 폴더 항목에 가지 않는다 (H3).
         let key = Location.key(currentURL)
+        let generation = loadGeneration
         if listedLocation != key {
             listedLocation = nil
+            // 목록은 바로 비우되, 보이는 모습은 잠시 그대로 둔다. 금방 읽히는 폴더에서 빈 목록과
+            // "불러오는 중…" 이 한 번 그려졌다 사라지며 깜박이지 않게 한다. 오래 걸리면 그때 보인다.
+            fileList.freezeDisplay()
             stopCloudStatus(clear: true)
             rawItems = []
             fileList.setItems([], selecting: [])
             fileList.showMessage(nil)
-            statusBar.setActivity(L("불러오는 중…"))
-            updateStatus()
             updateCommandState()
+            if fileList.isDisplayFrozen {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.loadingRevealDelay) { [weak self] in
+                    MainActor.assumeIsolated {
+                        guard let self, generation == self.loadGeneration, self.listedLocation == nil else { return }
+                        self.showLoading()
+                    }
+                }
+            } else {
+                showLoading()
+            }
         }
         thisMacView.isHidden = true
         fileList.containerView.isHidden = false
 
-        let generation = loadGeneration
         let url = currentURL
         let showHidden = state.showHidden
+        let order = sortOrder
+        // 새 위치면 처음 보일 줄의 아이콘을 미리 그린다. 같은 폴더를 다시 읽을 때는 이미 캐시에 있다.
+        let iconSide: CGFloat? = fileList.isDisplayFrozen ? Self.iconSide(for: viewMode) : nil
         Task { [weak self] in
-            let result = await Task.detached(priority: .userInitiated) { () -> Result<[FileItem], Error> in
-                Result { try DirectoryLister.contents(of: url, showHidden: showHidden) }
+            let (result, icons) = await Task.detached(priority: .userInitiated) { () -> (Result<[FileItem], Error>, PrerenderedIcons?) in
+                let result = Result { FileSorter.sorted(try DirectoryLister.contents(of: url, showHidden: showHidden), by: order) }
+                guard let iconSide, case .success(let items) = result else { return (result, nil) }
+                return (result, IconCache.prerender(items.prefix(60).map(\.url), side: iconSide))
             }.value
             guard let self, generation == self.loadGeneration else { return }
+            if let icons { IconCache.shared.store(icons) }
             self.listedLocation = key
             self.statusBar.setActivity(nil)
+            // 아래에서 새 목록을 넣는 같은 차례에 덮개를 걷는다.
+            self.fileList.thawDisplay()
             switch result {
             case .success(let items):
                 self.rawItems = items
-                self.applyItems(selecting: selecting)
+                self.applyItems(selecting: selecting, alreadySortedBy: order)
                 if let origin = self.pendingScrollOrigin {
                     self.pendingScrollOrigin = nil
                     self.fileList.scroll(to: origin)
@@ -531,8 +571,8 @@ final class BrowserViewController: NSViewController {
     /// 정렬해서 목록에 넣는다 (V2: 폴더 우선, 자연 정렬).
     /// rawItems 자체를 정렬된 배열로 바꿔 목록과 같은 저장소를 함께 쓴다. 정렬 전 배열을 따로 두면
     /// 큰 폴더에서 항목 배열이 두 벌이 된다. 정렬 순서가 바뀌면 이 배열을 다시 정렬하면 된다.
-    private func applyItems(selecting: [URL]) {
-        rawItems = FileSorter.sorted(rawItems, by: sortOrder)
+    private func applyItems(selecting: [URL], alreadySortedBy order: ExplorerCore.SortOrder? = nil) {
+        if order != sortOrder { rawItems = FileSorter.sorted(rawItems, by: sortOrder) }
         fileList.setItems(rawItems, selecting: selecting)
         updateStatus()
     }
@@ -551,6 +591,7 @@ final class BrowserViewController: NSViewController {
 
     private func startSearch(_ query: String) {
         guard !isThisMac, !isClosed else { return }
+        fileList.thawDisplay()
         search?.cancel()
         watcher?.stop()
         watcher = nil
@@ -850,6 +891,8 @@ final class BrowserViewController: NSViewController {
     }
 
     func updateStatus() {
+        // 이전 목록 모습을 덮어 둔 동안에는 상태 표시줄도 그대로 둔다. 새 목록을 넣을 때 맞춘다.
+        guard !fileList.isDisplayFrozen else { return }
         let selected = fileList.selectedItems
         let bytes = selected.reduce(Int64(0)) { $0 + ($1.isNavigable ? 0 : ($1.size ?? 0)) }
         let count = isThisMac ? thisMacView.itemCount : fileList.items.count

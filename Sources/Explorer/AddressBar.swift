@@ -116,9 +116,15 @@ final class AddressBar: NSView, NSTextFieldDelegate {
 
     func setLocation(crumbs: [Breadcrumb], path: String, icon: NSImage) {
         let pathChanged = self.path != path
+        if iconView.image !== icon { iconView.image = icon }
+        // 조각이 그대로면 단추를 다시 만들지 않는다. 탭 전환·창 표시 때마다 주소 줄이 다시 그려지지 않게 한다.
+        guard crumbs != self.crumbs || crumbStack.arrangedSubviews.isEmpty else {
+            self.path = path
+            if isEditing, pathChanged { editField.stringValue = path }
+            return
+        }
         self.crumbs = crumbs
         self.path = path
-        iconView.image = icon
         for view in crumbStack.arrangedSubviews { view.removeFromSuperview() }
         for (index, crumb) in crumbs.enumerated() {
             // 경로 조각. 마우스를 올리면 hoverFill (DESIGN 4장).
@@ -142,7 +148,9 @@ final class AddressBar: NSView, NSTextFieldDelegate {
             chevron.toolTip = L("%@의 하위 폴더", crumb.title)
             crumbStack.addArrangedSubview(chevron)
         }
+        // 바로 배치한다. 다음 배치로 미루면 새 위치의 다른 부분보다 주소 줄이 한 박자 늦게 바뀐다.
         needsLayout = true
+        layoutSubtreeIfNeeded()
         // 위치가 그대로면 편집 중인 입력을 덮어쓰지 않는다. 탭을 다시 붙일 때도 이 함수가 불린다.
         if isEditing, pathChanged { editField.stringValue = path }
     }

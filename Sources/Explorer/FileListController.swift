@@ -274,6 +274,30 @@ final class FileListController: NSObject {
 
     // MARK: 항목
 
+    /// 다른 폴더로 옮길 때 지금 모습을 그림으로 덮어 둔다. 그 아래에서 목록을 비우고 새 폴더를 읽어도
+    /// 빈 목록이 그려지지 않는다. 그림은 누르기와 끌기를 받아 이전 폴더 항목에 손댈 수 없게 한다.
+    private var freezeView: FrozenListView?
+
+    func freezeDisplay() {
+        guard freezeView == nil, !containerView.isHidden, containerView.window != nil,
+              containerView.bounds.width > 0, containerView.bounds.height > 0,
+              let rep = containerView.bitmapImageRepForCachingDisplay(in: containerView.bounds) else { return }
+        containerView.cacheDisplay(in: containerView.bounds, to: rep)
+        guard let image = rep.cgImage else { return }
+        let cover = FrozenListView(image: image, scale: CGFloat(rep.pixelsWide) / containerView.bounds.width)
+        cover.frame = containerView.bounds
+        containerView.addSubview(cover, positioned: .above, relativeTo: nil)
+        freezeView = cover
+    }
+
+    /// 덮어 둔 그림을 걷는다. 새 목록을 넣은 같은 차례에 부르면 그 사이 모습이 그려지지 않는다.
+    func thawDisplay() {
+        freezeView?.removeFromSuperview()
+        freezeView = nil
+    }
+
+    var isDisplayFrozen: Bool { freezeView != nil }
+
     func setItems(_ newItems: [FileItem], selecting urls: [URL]) {
         if isRenaming { cancelRename() }
         items = newItems
@@ -656,4 +680,29 @@ extension FileListController: NSCollectionViewDataSource, NSCollectionViewDelega
     func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) {
         selectionChangedByUser()
     }
+}
+
+/// 폴더를 옮기는 동안 이전 목록 모습을 보여 주는 그림. 마우스를 모두 받아 아래 목록에 닿지 않게 한다.
+@MainActor
+final class FrozenListView: NSView {
+    init(image: CGImage, scale: CGFloat) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.contents = image
+        layer?.contentsScale = scale
+        layer?.contentsGravity = .topLeft
+        autoresizingMask = [.width, .height]
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        frame.contains(point) ? self : nil
+    }
+
+    override func mouseDown(with event: NSEvent) {}
+    override func rightMouseDown(with event: NSEvent) {}
+    override func otherMouseDown(with event: NSEvent) {}
+    override func scrollWheel(with event: NSEvent) {}
+    override func menu(for event: NSEvent) -> NSMenu? { nil }
 }
