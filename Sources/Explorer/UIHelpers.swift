@@ -72,13 +72,13 @@ enum UI {
     /// 폴더 이동의 전환은 폴더를 읽는 시간 뒤에 붙으므로 특히 짧게 둔다.
     enum Transition {
         /// 폴더 이동과 "불러오는 중" 표시.
-        nonisolated static let navigation: TimeInterval = 0.12
+        nonisolated static let navigation: TimeInterval = 0.10
         /// 탭 전환. 내용이 대개 이미 준비되어 있다.
         nonisolated static let tab: TimeInterval = 0.10
         /// 내 Mac 화면 들어가고 나가기.
-        nonisolated static let content: TimeInterval = 0.16
+        nonisolated static let content: TimeInterval = 0.14
         /// 자세히·아이콘 보기 전환, 미리 보기 창 열고 닫기처럼 배치 전체가 바뀌는 전환.
-        nonisolated static let layout: TimeInterval = 0.20
+        nonisolated static let layout: TimeInterval = 0.14
         /// 이 간격 안에 다시 옮기면(연달아 누르기, 키 반복) 섞지 않고 바로 바꾼다.
         nonisolated static let rapidInterval: TimeInterval = 0.3
     }
