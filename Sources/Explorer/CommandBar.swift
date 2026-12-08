@@ -23,7 +23,7 @@ final class CommandBar: FillView {
         newButton = textButton(L("새로 만들기"), symbol: "plus", action: #selector(showNewMenu(_:)))
         cutButton = UI.toolButton("scissors", tip: L("잘라내기 (⌘X)"), target: browser, action: #selector(B.cut(_:)))
         copyButton = UI.toolButton("doc.on.doc", tip: L("복사 (⌘C)"), target: browser, action: #selector(B.copy(_:)))
-        pasteButton = UI.toolButton("doc.on.clipboard", tip: L("붙여넣기 (⌘V)"), target: browser, action: #selector(B.paste(_:)))
+        pasteButton = UI.toolButton("clipboard", tip: L("붙여넣기 (⌘V)"), target: browser, action: #selector(B.paste(_:)))
         renameButton = UI.toolButton("character.cursor.ibeam", tip: L("이름 바꾸기 (F2)"), target: browser,
                                      action: #selector(B.renameSelection(_:)))
         deleteButton = UI.toolButton("trash", tip: L("삭제 (Delete)"), target: browser, action: #selector(B.moveToTrash(_:)))

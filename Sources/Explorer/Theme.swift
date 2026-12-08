@@ -113,10 +113,12 @@ enum Theme {
         let tint = NSColor(name: nil) { appearance in
             let base = isDark(appearance) ? hex(0xE6E6E6) : hex(0x2B2B2B)
             let accentColor = isDark(appearance) ? hex(0x60CDFF) : hex(0x005FB8)
-            return base.blended(withFraction: 0.35, of: accentColor) ?? base
+            return base.blended(withFraction: 0.2, of: accentColor) ?? base
         }
-        // 계층형은 보조 층이 옅어 비활성(불투명도 낮춤)일 때 거의 사라진다. 한 색 팔레트로 그린다.
-        let config = NSImage.SymbolConfiguration(pointSize: size, weight: .regular)
+        // 가는 선의 단색 기호로 그려 글자 버튼(정렬·보기) 옆에서 튀지 않게 한다. 계층형은 보조 층이 옅어 비활성일 때
+        // 거의 사라지고, 층마다 칠하는 팔레트는 doc.on.clipboard 처럼 겹친 기호의 앞 층을 꽉 채워 무거워 보인다.
+        let config = NSImage.SymbolConfiguration(pointSize: size, weight: .light)
+            .applying(.preferringMonochrome())
             .applying(NSImage.SymbolConfiguration(paletteColors: [tint]))
         let image = NSImage(systemSymbolName: name, accessibilityDescription: label) ?? NSImage()
         return image.withSymbolConfiguration(config) ?? image
