@@ -535,6 +535,10 @@ private final class TabsRootView: NSView {
 
 /// 탭이나 창을 닫아 해제한 메모리를 시스템에 돌려준다. malloc 은 해제한 페이지를 다시 쓰려고 붙잡아 두어
 /// 활동 모니터의 메모리 값(footprint)이 줄지 않는다. 닫힌 뒤 정리가 끝날 즈음 한 번만 돌려준다.
+/// 다만 기본 malloc 은 작은 블록을 여러 창의 객체와 같은 페이지에 섞어 두어, 창을 모두 닫아도 살아 있는
+/// 객체가 조금씩 남은 페이지는 돌려주지 못한다 (창 8개를 열고 닫으면 36MB → 85MB 로 남았다).
+/// 그래서 Info.plist 의 LSEnvironment 로 MallocSpaceEfficient=1 을 켠다. 같은 시험에서 30MB 로 돌아오고
+/// 최고치도 154MB → 108MB 로 줄며 CPU 시간은 같았다. Finder·Dock·open 으로 띄울 때만 적용된다.
 @MainActor
 enum MemoryRelief {
     private static var pending = false
