@@ -25,3 +25,26 @@
 "No safe backup folder is available: %@" = "안전한 백업 폴더가 없습니다: %@";
 "No backup folder is available on the same volume: %@" = "같은 볼륨에 백업 폴더가 없습니다: %@";
 "Cannot verify the ZIP filename headers." = "ZIP 파일 이름 헤더를 확인할 수 없습니다.";
+
+/* Network locations */
+"Enter a name." = "이름을 입력하세요.";
+"Enter a server name, IP address or SSH alias." = "서버 이름, IP 주소 또는 SSH 별칭을 입력하세요.";
+"The port must be between 1 and 65535." = "포트는 1에서 65535 사이여야 합니다.";
+"The user name contains characters that aren’t allowed." = "사용자 이름에 허용되지 않는 문자가 있습니다.";
+"The path on the server must start with /." = "서버의 경로는 /로 시작해야 합니다.";
+"Enter the share name, such as /Public." = "공유 이름을 입력하세요(예: /Public).";
+"Choose a full path for the local folder." = "로컬 폴더의 전체 경로를 선택하세요.";
+"The SSH key must be a full path." = "SSH 키는 전체 경로여야 합니다.";
+"Another network location already uses this folder." = "다른 네트워크 위치가 이미 이 폴더를 사용하고 있습니다.";
+"The network location’s settings aren’t valid." = "네트워크 위치 설정이 올바르지 않습니다.";
+"Another volume is already mounted on this folder." = "이 폴더에 이미 다른 볼륨이 마운트되어 있습니다.";
+"The folder for this location isn’t empty." = "이 위치의 폴더가 비어 있지 않습니다.";
+"The location is connected with a different read/write setting. Disconnect it first." = "이 위치가 다른 읽기/쓰기 설정으로 연결되어 있습니다. 먼저 연결을 해제하세요.";
+"The server didn’t respond in time." = "서버가 제때 응답하지 않았습니다.";
+"Couldn’t connect to the server." = "서버에 연결할 수 없습니다.";
+"SSHFS isn’t installed. Install macFUSE and SSHFS to use SSH locations." = "SSHFS가 설치되어 있지 않습니다. SSH 위치를 사용하려면 macFUSE와 SSHFS를 설치하세요.";
+"The SSHFS volume didn’t appear. Check that macFUSE is turned on in System Settings." = "SSHFS 볼륨이 나타나지 않았습니다. 시스템 설정에서 macFUSE가 켜져 있는지 확인하세요.";
+"A different volume was mounted than expected." = "예상과 다른 볼륨이 마운트되었습니다.";
+"Couldn’t create the folder for this location." = "이 위치의 폴더를 만들 수 없습니다.";
+"Couldn’t disconnect. Files on the location may be in use." = "연결을 해제할 수 없습니다. 이 위치의 파일이 사용 중일 수 있습니다.";
+"The mount helper couldn’t run." = "마운트 도우미를 실행할 수 없습니다.";

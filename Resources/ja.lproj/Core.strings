@@ -25,3 +25,26 @@
 "No safe backup folder is available: %@" = "安全なバックアップ フォルダーがありません: %@";
 "No backup folder is available on the same volume: %@" = "同じボリュームにバックアップ フォルダーがありません: %@";
 "Cannot verify the ZIP filename headers." = "ZIP のファイル名ヘッダーを確認できません。";
+
+/* Network locations */
+"Enter a name." = "名前を入力してください。";
+"Enter a server name, IP address or SSH alias." = "サーバー名、IP アドレス、または SSH エイリアスを入力してください。";
+"The port must be between 1 and 65535." = "ポートは 1 から 65535 の間で指定してください。";
+"The user name contains characters that aren’t allowed." = "ユーザー名に使用できない文字が含まれています。";
+"The path on the server must start with /." = "サーバー上のパスは / で始める必要があります。";
+"Enter the share name, such as /Public." = "共有名を入力してください (例: /Public)。";
+"Choose a full path for the local folder." = "ローカルフォルダーのフルパスを選択してください。";
+"The SSH key must be a full path." = "SSH 鍵はフルパスで指定してください。";
+"Another network location already uses this folder." = "別のネットワークの場所がすでにこのフォルダーを使用しています。";
+"The network location’s settings aren’t valid." = "ネットワークの場所の設定が正しくありません。";
+"Another volume is already mounted on this folder." = "このフォルダーにはすでに別のボリュームがマウントされています。";
+"The folder for this location isn’t empty." = "この場所のフォルダーが空ではありません。";
+"The location is connected with a different read/write setting. Disconnect it first." = "この場所は別の読み書き設定で接続されています。先に接続を解除してください。";
+"The server didn’t respond in time." = "サーバーが時間内に応答しませんでした。";
+"Couldn’t connect to the server." = "サーバーに接続できませんでした。";
+"SSHFS isn’t installed. Install macFUSE and SSHFS to use SSH locations." = "SSHFS がインストールされていません。SSH の場所を使用するには macFUSE と SSHFS をインストールしてください。";
+"The SSHFS volume didn’t appear. Check that macFUSE is turned on in System Settings." = "SSHFS ボリュームが表示されませんでした。システム設定で macFUSE がオンになっているか確認してください。";
+"A different volume was mounted than expected." = "想定と異なるボリュームがマウントされました。";
+"Couldn’t create the folder for this location." = "この場所のフォルダーを作成できませんでした。";
+"Couldn’t disconnect. Files on the location may be in use." = "接続を解除できませんでした。この場所のファイルが使用中の可能性があります。";
+"The mount helper couldn’t run." = "マウントヘルパーを実行できませんでした。";

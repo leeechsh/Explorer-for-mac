@@ -25,3 +25,26 @@
 "No safe backup folder is available: %@" = "Kein sicherer Backup-Ordner verfügbar: %@";
 "No backup folder is available on the same volume: %@" = "Kein Backup-Ordner auf demselben Volume verfügbar: %@";
 "Cannot verify the ZIP filename headers." = "Die Dateinamen-Header der ZIP-Datei können nicht überprüft werden.";
+
+/* Network locations */
+"Enter a name." = "Gib einen Namen ein.";
+"Enter a server name, IP address or SSH alias." = "Gib einen Servernamen, eine IP-Adresse oder einen SSH-Alias ein.";
+"The port must be between 1 and 65535." = "Der Port muss zwischen 1 und 65535 liegen.";
+"The user name contains characters that aren’t allowed." = "Der Benutzername enthält unzulässige Zeichen.";
+"The path on the server must start with /." = "Der Pfad auf dem Server muss mit / beginnen.";
+"Enter the share name, such as /Public." = "Gib den Freigabenamen ein, zum Beispiel /Public.";
+"Choose a full path for the local folder." = "Wähle einen vollständigen Pfad für den lokalen Ordner.";
+"The SSH key must be a full path." = "Der SSH-Schlüssel muss als vollständiger Pfad angegeben werden.";
+"Another network location already uses this folder." = "Ein anderer Netzwerkort verwendet diesen Ordner bereits.";
+"The network location’s settings aren’t valid." = "Die Einstellungen des Netzwerkorts sind ungültig.";
+"Another volume is already mounted on this folder." = "In diesem Ordner ist bereits ein anderes Volume aktiviert.";
+"The folder for this location isn’t empty." = "Der Ordner für diesen Ort ist nicht leer.";
+"The location is connected with a different read/write setting. Disconnect it first." = "Der Ort ist mit einer anderen Lese-/Schreibeinstellung verbunden. Trenne die Verbindung zuerst.";
+"The server didn’t respond in time." = "Der Server hat nicht rechtzeitig geantwortet.";
+"Couldn’t connect to the server." = "Keine Verbindung zum Server möglich.";
+"SSHFS isn’t installed. Install macFUSE and SSHFS to use SSH locations." = "SSHFS ist nicht installiert. Installiere macFUSE und SSHFS, um SSH-Orte zu verwenden.";
+"The SSHFS volume didn’t appear. Check that macFUSE is turned on in System Settings." = "Das SSHFS-Volume ist nicht erschienen. Prüfe, ob macFUSE in den Systemeinstellungen aktiviert ist.";
+"A different volume was mounted than expected." = "Es wurde ein anderes Volume als erwartet aktiviert.";
+"Couldn’t create the folder for this location." = "Der Ordner für diesen Ort konnte nicht erstellt werden.";
+"Couldn’t disconnect. Files on the location may be in use." = "Die Verbindung konnte nicht getrennt werden. Dateien auf diesem Ort werden möglicherweise verwendet.";
+"The mount helper couldn’t run." = "Das Hilfsprogramm zum Aktivieren konnte nicht ausgeführt werden.";

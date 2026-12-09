@@ -22,12 +22,15 @@ if [[ "$CONFIG" == release ]]; then
     done
 fi
 swift build -c "$CONFIG" --product Explorer ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
+swift build -c "$CONFIG" --product ExplorerMountWorker ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
 BIN_DIR="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 
 echo "==> Creating bundle: $APP"
 rm -rf "$APP"
-mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
+mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Helpers"
 cp "$BIN_DIR/Explorer" "$CONTENTS/MacOS/Explorer"
+# Mount helper for network locations, started on demand.
+cp "$BIN_DIR/ExplorerMountWorker" "$CONTENTS/Helpers/ExplorerMountWorker"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
     cp "$ROOT/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
@@ -44,16 +47,22 @@ LOCAL_IDENTITY="${LOCAL_SIGN_IDENTITY:-Explorer Local Signing}"
 # Without the certificate, security exits with an error (CI and the like). Don't let pipefail stop here; fall back to ad hoc signing.
 LOCAL_HASH="$(security find-certificate -c "$LOCAL_IDENTITY" -Z 2>/dev/null | awk '/SHA-1 hash:/ {print $3; exit}' || true)"
 
+# The helper is signed first with the same identity; the app's signature then seals it.
+HELPER="$CONTENTS/Helpers/ExplorerMountWorker"
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
     echo "==> Signing: $SIGN_IDENTITY"
+    codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp "$HELPER"
     codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp "$APP"
 elif [[ -n "$LOCAL_HASH" ]]; then
     echo "==> Signing with local certificate: $LOCAL_IDENTITY"
+    codesign --force --sign "$LOCAL_HASH" --timestamp=none "$HELPER"
     codesign --force --sign "$LOCAL_HASH" --timestamp=none "$APP"
 else
     echo "==> Ad hoc signing"
+    codesign --force --sign - --timestamp=none "$HELPER"
     codesign --force --sign - --timestamp=none "$APP"
 fi
+codesign --verify --strict "$HELPER"
 codesign --verify --strict "$APP"
 
 echo "==> Done: $APP"

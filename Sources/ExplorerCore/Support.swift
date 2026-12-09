@@ -219,13 +219,18 @@ public enum VolumeLister {
         public let path: String
         public let type: String
         public let flags: UInt32
+        /// What is mounted, such as "server:/export" or "//user@server/share".
+        public var source: String = ""
         public var totalBytes: Int64 = 0
         public var availableBytes: Int64 = 0
 
-        public init(path: String, type: String, flags: UInt32, totalBytes: Int64 = 0, availableBytes: Int64 = 0) {
-            self.path = path; self.type = type; self.flags = flags
+        public init(path: String, type: String, flags: UInt32, source: String = "",
+                    totalBytes: Int64 = 0, availableBytes: Int64 = 0) {
+            self.path = path; self.type = type; self.flags = flags; self.source = source
             self.totalBytes = totalBytes; self.availableBytes = availableBytes
         }
+
+        public var isReadOnly: Bool { flags & UInt32(MNT_RDONLY) != 0 }
 
         /// Volumes Finder hides (nobrowse) are left out, except the startup volume.
         public var isListed: Bool { path == "/" || flags & UInt32(MNT_DONTBROWSE) == 0 }
@@ -248,7 +253,7 @@ public enum VolumeLister {
     }
 
     /// The kernel's mount table. MNT_NOWAIT returns what the kernel already has, so it never waits on a file system.
-    static func mounts() -> [MountEntry] {
+    public static func mounts() -> [MountEntry] {
         var buffer: UnsafeMutablePointer<statfs>?
         let count = getmntinfo_r_np(&buffer, MNT_NOWAIT)
         guard count > 0, let buffer else { return [] }
@@ -257,8 +262,9 @@ public enum VolumeLister {
             var entry = buffer[index]
             let path = withUnsafeBytes(of: &entry.f_mntonname) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
             let type = withUnsafeBytes(of: &entry.f_fstypename) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+            let source = withUnsafeBytes(of: &entry.f_mntfromname) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
             let block = Int64(entry.f_bsize)
-            return MountEntry(path: path, type: type, flags: entry.f_flags,
+            return MountEntry(path: path, type: type, flags: entry.f_flags, source: source,
                               totalBytes: Int64(entry.f_blocks) * block, availableBytes: Int64(entry.f_bavail) * block)
         }
     }

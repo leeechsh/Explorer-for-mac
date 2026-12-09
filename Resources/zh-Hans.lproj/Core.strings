@@ -25,3 +25,26 @@
 "No safe backup folder is available: %@" = "没有可用的安全备份文件夹：%@";
 "No backup folder is available on the same volume: %@" = "同一卷上没有可用的备份文件夹：%@";
 "Cannot verify the ZIP filename headers." = "无法验证 ZIP 文件名标头。";
+
+/* Network locations */
+"Enter a name." = "请输入名称。";
+"Enter a server name, IP address or SSH alias." = "请输入服务器名称、IP 地址或 SSH 别名。";
+"The port must be between 1 and 65535." = "端口必须在 1 到 65535 之间。";
+"The user name contains characters that aren’t allowed." = "用户名包含不允许的字符。";
+"The path on the server must start with /." = "服务器上的路径必须以 / 开头。";
+"Enter the share name, such as /Public." = "请输入共享名称，例如 /Public。";
+"Choose a full path for the local folder." = "请为本地文件夹选择完整路径。";
+"The SSH key must be a full path." = "SSH 密钥必须是完整路径。";
+"Another network location already uses this folder." = "另一个网络位置已在使用此文件夹。";
+"The network location’s settings aren’t valid." = "此网络位置的设置无效。";
+"Another volume is already mounted on this folder." = "此文件夹上已挂载了其他卷。";
+"The folder for this location isn’t empty." = "此位置的文件夹不是空的。";
+"The location is connected with a different read/write setting. Disconnect it first." = "此位置已以不同的读写设置连接。请先断开连接。";
+"The server didn’t respond in time." = "服务器未及时响应。";
+"Couldn’t connect to the server." = "无法连接到服务器。";
+"SSHFS isn’t installed. Install macFUSE and SSHFS to use SSH locations." = "未安装 SSHFS。要使用 SSH 位置，请安装 macFUSE 和 SSHFS。";
+"The SSHFS volume didn’t appear. Check that macFUSE is turned on in System Settings." = "SSHFS 卷没有出现。请检查是否已在“系统设置”中启用 macFUSE。";
+"A different volume was mounted than expected." = "挂载的卷与预期不符。";
+"Couldn’t create the folder for this location." = "无法为此位置创建文件夹。";
+"Couldn’t disconnect. Files on the location may be in use." = "无法断开连接。此位置上的文件可能正在使用中。";
+"The mount helper couldn’t run." = "挂载助手无法运行。";

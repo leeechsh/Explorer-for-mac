@@ -104,12 +104,17 @@ jobs:
           archs="$(lipo -archs "$app/Contents/MacOS/Explorer")"
           echo "Architectures: $archs"
           [[ "$archs" == "${{ matrix.arch }}" ]] || { echo "::error::Expected ${{ matrix.arch }}, got $archs"; exit 1; }
+          helper="$app/Contents/Helpers/ExplorerMountWorker"
+          [[ "$(lipo -archs "$helper")" == "${{ matrix.arch }}" ]] || { echo "::error::The mount helper is missing or has the wrong architecture"; exit 1; }
+          codesign --verify --strict "$helper"
           codesign --verify --strict "$app"
           plutil -lint "$app/Contents/Info.plist"
           codesign -d -r- "$app" 2>&1 | grep designated
           if [[ "${SIGNED:-}" == 1 ]]; then
-            codesign -dvv "$app" 2>&1 | grep -q "^Authority=Explorer Local Signing$" \
-              || { echo "::error::The app is not signed with Explorer Local Signing"; exit 1; }
+            for code in "$app" "$helper"; do
+              codesign -dvv "$code" 2>&1 | grep -q "^Authority=Explorer Local Signing$" \
+                || { echo "::error::$code is not signed with Explorer Local Signing"; exit 1; }
+            done
           fi
 
       - name: Package
