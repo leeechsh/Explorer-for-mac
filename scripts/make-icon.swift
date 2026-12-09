@@ -1,10 +1,10 @@
 #!/usr/bin/env swift
-// 앱 아이콘을 그린다: macOS 아이콘 격자 (1024 캔버스, 824 몸체, 연속 곡률 모서리)에
-// 위에서 비치는 빛, 그림자, 밝은 회백색 바탕에 종이가 든 노란 폴더.
-// 바탕은 Dock 의 다른 앱처럼 밝게 두고, 작은 크기와 밝은 배경에서도 윤곽이 보이도록
-// 바탕 아래를 옅은 회색으로, 폴더 가장자리를 진하게 한다.
-// 사용법: swift scripts/make-icon.swift OUT.png [크기]
-// make-icon.sh 가 여러 크기로 그려 Resources/AppIcon.icns 를 만든다.
+// Draws the app icon on the macOS icon grid (1024 canvas, 824 body, continuous-curvature corners):
+// light from above, a shadow, and a yellow folder holding paper on a light off-white tile.
+// The tile stays light like other apps in the Dock. So the outline still shows at small sizes and on light backgrounds,
+// the bottom of the tile is pale gray and the folder edges are darker.
+// Usage: swift scripts/make-icon.swift OUT.png [size]
+// make-icon.sh draws it at several sizes to make Resources/AppIcon.icns.
 import AppKit
 import CoreGraphics
 
@@ -21,11 +21,11 @@ func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
 guard let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
                           space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { exit(1) }
-// 아래 좌표는 모두 1024 캔버스 기준이다 (원점은 왼쪽 아래).
+// All coordinates below are on the 1024 canvas (origin at bottom left).
 ctx.scaleBy(x: CGFloat(pixels) / 1024, y: CGFloat(pixels) / 1024)
 ctx.interpolationQuality = .high
 
-/// Apple 아이콘 모양: 곧은 변에 연속 곡률 모서리. 모서리 영역만 초타원 사분면 (n = 5)으로 그린다.
+/// Apple icon shape: straight sides with continuous-curvature corners. Only the corners are drawn as superellipse quadrants (n = 5).
 func squircle(_ rect: CGRect, radius: CGFloat = 236, n: CGFloat = 5) -> CGPath {
     let path = CGMutablePath()
     let corners: [(CGPoint, CGFloat)] = [
@@ -71,11 +71,11 @@ func fill(_ path: CGPath, shadow: (blur: CGFloat, y: CGFloat, color: CGColor)? =
     ctx.restoreGState()
 }
 
-// MARK: 몸체
+// MARK: Body
 
 let body = CGRect(x: 100, y: 100, width: 824, height: 824)
 let bodyPath = squircle(body)
-// 몸체 아래로 떨어지는 부드러운 그림자 (macOS 아이콘 격자).
+// Soft shadow falling below the body (macOS icon grid).
 ctx.saveGState()
 ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.28))
 ctx.addPath(bodyPath)
@@ -86,12 +86,12 @@ ctx.restoreGState()
 ctx.saveGState()
 ctx.addPath(bodyPath)
 ctx.clip()
-// 위는 흰색, 아래로 갈수록 옅은 회색: 밝은 배경 위에서도 타일 가장자리가 보인다.
+// White at the top, fading to pale gray toward the bottom: the tile edge shows even on light backgrounds.
 linear([rgb(0xFFFFFF), rgb(0xF6F7F9), rgb(0xE6E9EE)], from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 100),
        locations: [0, 0.5, 1])
 ctx.restoreGState()
 
-// 가장자리 안쪽의 머리카락 선: 흰 바탕이 흰 배경에 묻히지 않게 한다.
+// Hairline just inside the edge: keeps the white tile from vanishing into a white background.
 ctx.saveGState()
 ctx.addPath(bodyPath)
 ctx.setLineWidth(4)
@@ -102,7 +102,7 @@ ctx.clip()
 linear([rgb(0x000000, 0.05), rgb(0x000000, 0.12)], from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 100))
 ctx.restoreGState()
 
-/// 판 가장자리를 안쪽으로 얇게 그어 작은 크기에서도 노란 판의 윤곽이 남게 한다.
+/// Draws a thin line just inside the panel edge so the yellow panel keeps its outline at small sizes.
 func outline(_ path: CGPath, _ color: CGColor, width: CGFloat = 6) {
     ctx.saveGState()
     ctx.addPath(path)
@@ -114,12 +114,12 @@ func outline(_ path: CGPath, _ color: CGColor, width: CGFloat = 6) {
     ctx.restoreGState()
 }
 
-// MARK: 폴더
+// MARK: Folder
 
 let left: CGFloat = 236, right: CGFloat = 788
 let bottom: CGFloat = 290
 
-/// 뒤판: 왼쪽 위에 탭이 달린 둥근 판.
+/// Back panel: a rounded panel with a tab at the top left.
 func backPanel() -> CGPath {
     let top: CGFloat = 672, tabTop: CGFloat = 718, tabRight: CGFloat = 446
     let r: CGFloat = 36, tr: CGFloat = 24
@@ -129,7 +129,7 @@ func backPanel() -> CGPath {
     p.addArc(tangent1End: CGPoint(x: right, y: bottom), tangent2End: CGPoint(x: right, y: bottom + r), radius: r)
     p.addLine(to: CGPoint(x: right, y: top - r))
     p.addArc(tangent1End: CGPoint(x: right, y: top), tangent2End: CGPoint(x: right - r, y: top), radius: r)
-    // 탭 오른쪽은 비스듬히 내려온다.
+    // The right side of the tab slopes down.
     p.addLine(to: CGPoint(x: tabRight + 44, y: top))
     p.addCurve(to: CGPoint(x: tabRight, y: tabTop - 6),
                control1: CGPoint(x: tabRight + 20, y: top), control2: CGPoint(x: tabRight + 18, y: tabTop - 6))
@@ -145,7 +145,7 @@ let back = backPanel()
 fill(back, shadow: (24, -14, rgb(0x5A3A00, 0.24)), gradient: ([rgb(0xF2A62A), rgb(0xDB8414)], 718, bottom))
 outline(back, rgb(0xA85F00, 0.35))
 
-// 폴더 안의 종이 두 장.
+// Two sheets of paper inside the folder.
 func paper(_ rect: CGRect, angle: CGFloat, color: CGColor, lines: Bool) {
     ctx.saveGState()
     ctx.translateBy(x: rect.midX, y: rect.midY)
@@ -172,7 +172,7 @@ func paper(_ rect: CGRect, angle: CGFloat, color: CGColor, lines: Bool) {
 paper(CGRect(x: 300, y: 400, width: 430, height: 296), angle: 4, color: rgb(0xE8EDF4), lines: false)
 paper(CGRect(x: 288, y: 392, width: 440, height: 296), angle: -3, color: rgb(0xFFFFFF), lines: true)
 
-// 앞판: 살짝 짧고 밝은 판. 위 가장자리에 빛.
+// Front panel: a slightly shorter, lighter panel with light on its top edge.
 let frontTop: CGFloat = 616
 let frontRect = CGRect(x: left, y: bottom, width: right - left, height: frontTop - bottom)
 let front = CGPath(roundedRect: frontRect, cornerWidth: 36, cornerHeight: 36, transform: nil)
@@ -180,9 +180,9 @@ fill(front, shadow: (18, 6, rgb(0x8A5200, 0.35)), gradient: ([rgb(0xFFE27D), rgb
 ctx.saveGState()
 ctx.addPath(front)
 ctx.clip()
-// 위 가장자리 하이라이트.
+// Highlight on the top edge.
 linear([rgb(0xFFFFFF, 0.65), rgb(0xFFFFFF, 0)], from: CGPoint(x: 512, y: frontTop), to: CGPoint(x: 512, y: frontTop - 14))
-// 아래쪽을 조금 어둡게 해 두께를 준다.
+// Darken the bottom a little to give it thickness.
 linear([rgb(0x000000, 0), rgb(0xA05A00, 0.26)], from: CGPoint(x: 512, y: bottom + 90), to: CGPoint(x: 512, y: bottom))
 ctx.restoreGState()
 outline(front, rgb(0xC07A00, 0.40))

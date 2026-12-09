@@ -17,7 +17,7 @@ final class CoreReverificationTests: TemporaryDirectoryTestCase {
                 }
                 XCTAssertEqual(try text(selected), "D")
                 XCTAssertEqual(try text(destination.appendingPathComponent("x (2).txt")), "A")
-                if !moving { XCTAssertEqual(try text(destination.appendingPathComponent("x - 복사본.txt")), "D") }
+                if !moving { XCTAssertEqual(try text(destination.appendingPathComponent("x - Copy.txt")), "D") }
                 let redo = try undo(result)
                 XCTAssertEqual(try names(in: destination), ["x.txt"])
                 XCTAssertEqual(try text(incoming), "A")
@@ -43,7 +43,7 @@ final class CoreReverificationTests: TemporaryDirectoryTestCase {
             }
             XCTAssertEqual(try text(selected.appendingPathComponent("x")), "D")
             XCTAssertEqual(try text(destination.appendingPathComponent("tree (2)/x")), "A")
-            if !moving { XCTAssertEqual(try text(destination.appendingPathComponent("tree - 복사본/x")), "D") }
+            if !moving { XCTAssertEqual(try text(destination.appendingPathComponent("tree - Copy/x")), "D") }
             _ = try undo(result)
             XCTAssertEqual(try names(in: destination), ["tree"])
             XCTAssertEqual(try text(incoming.appendingPathComponent("x")), "A")

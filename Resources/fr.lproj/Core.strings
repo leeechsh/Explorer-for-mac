@@ -1,27 +1,27 @@
-/* Core 프랑스어 문구. 키는 소스의 한국어 원문이다. */
+/* French Core text. Keys are the English source text. */
 
 /* File and folder names */
-"%@ - 복사본" = "%@ - Copie";
-"새 폴더" = "Nouveau dossier";
-"새 텍스트 문서.txt" = "Nouveau document texte.txt";
-"파일 폴더" = "Dossier de fichiers";
-"파일" = "Fichier";
-"홈" = "Départ";
+"%@ - Copy" = "%@ - Copie";
+"New folder" = "Nouveau dossier";
+"New Text Document.txt" = "Nouveau document texte.txt";
+"File folder" = "Dossier de fichiers";
+"File" = "Fichier";
+"Home" = "Départ";
 
 /* File operation errors */
-"잘못된 이름입니다: %@" = "Nom non valide : %@";
-"같은 이름의 항목이 이미 있습니다: %@" = "Un élément portant le même nom existe déjà : %@";
-"대상 폴더가 원본 폴더 안에 있습니다: %@" = "Le dossier de destination se trouve dans le dossier source : %@";
-"대상 항목이 원본을 포함하고 있습니다: %@" = "L'élément de destination contient la source : %@";
-"항목을 찾을 수 없습니다: %@" = "Élément introuvable : %@";
-"파일 작업이 취소되었습니다." = "L'opération sur les fichiers a été annulée.";
-"영구 삭제 실패: %@\n%@\n삭제 완료:\n%@" = "Échec de la suppression définitive : %@\n%@\nÉléments supprimés :\n%@";
-"압축할 항목이 없습니다." = "Aucun élément à compresser.";
-"폴더가 아닙니다: %@" = "Ce n'est pas un dossier : %@";
-"압축 작업에 실패했습니다 (%d)." = "Échec de l'opération sur l'archive (%d).";
-"%@\n복구 실패: %@" = "%@\nÉchec de la restauration : %@";
-"휴지통 위치를 확인할 수 없습니다: %@" = "Impossible de déterminer l'emplacement de la Corbeille : %@";
-"%@\n숨김 백업 실패: %@" = "%@\nÉchec de la sauvegarde masquée : %@";
-"안전한 백업 폴더가 없습니다: %@" = "Aucun dossier de sauvegarde sûr n'est disponible : %@";
-"같은 볼륨에 백업 폴더가 없습니다: %@" = "Aucun dossier de sauvegarde n'est disponible sur le même volume : %@";
-"ZIP 파일 이름 헤더를 확인할 수 없습니다." = "Impossible de vérifier les en-têtes de noms de fichiers de l'archive ZIP.";
+"The name is invalid: %@" = "Nom non valide : %@";
+"An item with the same name already exists: %@" = "Un élément portant le même nom existe déjà : %@";
+"The destination folder is inside the source folder: %@" = "Le dossier de destination se trouve dans le dossier source : %@";
+"The destination item contains the source: %@" = "L'élément de destination contient la source : %@";
+"Item not found: %@" = "Élément introuvable : %@";
+"The file operation was canceled." = "L'opération sur les fichiers a été annulée.";
+"Permanent deletion failed: %@\n%@\nDeleted:\n%@" = "Échec de la suppression définitive : %@\n%@\nÉléments supprimés :\n%@";
+"There are no items to compress." = "Aucun élément à compresser.";
+"Not a folder: %@" = "Ce n'est pas un dossier : %@";
+"The archive operation failed (%d)." = "Échec de l'opération sur l'archive (%d).";
+"%@\nRestore failed: %@" = "%@\nÉchec de la restauration : %@";
+"Cannot determine the Trash location: %@" = "Impossible de déterminer l'emplacement de la Corbeille : %@";
+"%@\nHidden backup failed: %@" = "%@\nÉchec de la sauvegarde masquée : %@";
+"No safe backup folder is available: %@" = "Aucun dossier de sauvegarde sûr n'est disponible : %@";
+"No backup folder is available on the same volume: %@" = "Aucun dossier de sauvegarde n'est disponible sur le même volume : %@";
+"Cannot verify the ZIP filename headers." = "Impossible de vérifier les en-têtes de noms de fichiers de l'archive ZIP.";

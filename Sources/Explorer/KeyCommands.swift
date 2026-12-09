@@ -1,9 +1,9 @@
 import AppKit
 
-/// 앱 전체 키 입력 처리 (4장).
-/// - Ctrl 조합을 Cmd 조합으로 바꿔 메뉴 단축키가 그대로 받게 한다.
-/// - Ctrl+Tab 탭 전환, Ctrl+D·E·Y, F3·F4·F5, ⌥D 처럼 메뉴로 표현하기 어려운 키를 처리한다.
-/// - 글자 입력 중(주소창, 이름 편집, 한글 조합 중)에는 파일 단축키를 가로채지 않는다.
+/// App-wide key handling (§4).
+/// - Turns Ctrl combinations into Cmd combinations so menu shortcuts receive them as is.
+/// - Handles keys that are hard to express as menus: Ctrl+Tab tab switching, Ctrl+D, E, Y, F3, F4, F5 and ⌥D.
+/// - While typing (address bar, rename, input method composition), file shortcuts are not intercepted.
 @MainActor
 enum GlobalKeyHandler {
     private static var monitor: Any?
@@ -22,11 +22,11 @@ enum GlobalKeyHandler {
         static let d: UInt16 = 2, e: UInt16 = 14, y: UInt16 = 16
         static let home: UInt16 = 115, end: UInt16 = 119, pageUp: UInt16 = 116, pageDown: UInt16 = 121
         static let arrows: Set<UInt16> = [123, 124, 125, 126]
-        /// 글자 입력 중에는 메뉴 단축키보다 입력 칸이 먼저 받아야 하는 키 (Cmd+↑, Cmd+⌫ 등).
+        /// Keys the text field must get before menu shortcuts while typing (Cmd+↑, Cmd+⌫ and so on).
         static let textEditing: Set<UInt16> = arrows.union([backspace, forwardDelete, home, end, pageUp, pageDown, f2])
     }
 
-    /// 한글 입력 상태에서도 Ctrl+C 가 Cmd+C 가 되도록 키 코드로 ASCII 문자를 찾는다 (US 배열 기준).
+    /// Finds the ASCII character from the key code (US layout) so Ctrl+C becomes Cmd+C even with a Korean or other non-Latin input source.
     private static let asciiForKeyCode: [UInt16: String] = [
         0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v", 11: "b",
         12: "q", 13: "w", 14: "e", 15: "r", 16: "y", 17: "t", 18: "1", 19: "2", 20: "3", 21: "4",
@@ -35,17 +35,17 @@ enum GlobalKeyHandler {
         43: ",", 44: "/", 45: "n", 46: "m", 47: ".", 50: "`",
     ]
 
-    /// 글자 입력 중 Ctrl→Cmd 로 바꾸는 키. 나머지 Ctrl 키(Ctrl+A·E·K 등)는 macOS 편집 키로 남긴다.
+    /// Keys turned from Ctrl to Cmd while typing. Other Ctrl keys (Ctrl+A, E, K and so on) stay macOS editing keys.
     private static let textRemapKeys: Set<String> = ["c", "v", "x", "z", "y"]
 
     private static func handle(_ event: NSEvent) -> NSEvent? {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         let window = event.window ?? NSApp.keyWindow
 
-        // 한글 조합 중에는 어떤 키도 건드리지 않는다.
+        // Leave every key alone during input method composition.
         if hasMarkedText(in: window) { return event }
 
-        // Ctrl+Tab / Ctrl+Shift+Tab: 탭 전환
+        // Ctrl+Tab / Ctrl+Shift+Tab: switch tabs
         if event.keyCode == Key.tab, flags.contains(.control), !flags.contains(.command) {
             if let tabs = window?.browserTabs {
                 if flags.contains(.shift) { tabs.selectPreviousTab(nil) } else { tabs.selectNextTab(nil) }
@@ -56,15 +56,15 @@ enum GlobalKeyHandler {
         let editing = isEditingText(in: window)
         let browser = window?.activeBrowser
 
-        // 글자 입력 중의 커서·지우기 키는 메뉴 단축키(Cmd+↑ 상위, Cmd+⌫ 휴지통, F2 이름 바꾸기)로 새지 않게
-        // 입력 칸으로 바로 보낸다.
+        // Send cursor and delete keys straight to the text field while typing, so they don't leak to menu shortcuts
+        // (Cmd+↑ enclosing folder, Cmd+⌫ Trash, F2 rename).
         if editing, Key.textEditing.contains(event.keyCode), !flags.contains(.control),
            let responder = window?.firstResponder {
             responder.keyDown(with: event)
             return nil
         }
 
-        // 기능 키는 수정 키 없이, 글자 입력 중이 아닐 때만. 이름 편집 중 F5 가 입력을 버리지 않게 한다.
+        // Function keys only without modifiers and only when not typing, so F5 during rename does not drop the input.
         if flags.isEmpty, let browser, !editing {
             switch event.keyCode {
             case Key.f3: browser.focusSearch(nil); return nil
@@ -74,13 +74,13 @@ enum GlobalKeyHandler {
             }
         }
 
-        // ⌥D: 주소 표시줄. 글자 입력 중이면 그대로 둔다.
+        // ⌥D: address bar. Left alone while typing.
         if flags == .option, event.keyCode == Key.d, let browser, !editing {
             browser.focusAddressBar(nil)
             return nil
         }
 
-        // Ctrl 전용 키: Ctrl+D 휴지통(Cmd+D 와 다름), Ctrl+E 검색, Ctrl+Y 다시 실행.
+        // Ctrl-only keys: Ctrl+D Trash (unlike Cmd+D), Ctrl+E search, Ctrl+Y redo.
         if flags == .control, let browser, !editing {
             switch event.keyCode {
             case Key.d: browser.moveToTrash(nil); return nil
@@ -104,7 +104,7 @@ enum GlobalKeyHandler {
         if excluded.contains(event.keyCode) || Key.arrows.contains(event.keyCode) { return nil }
         guard let base = asciiForKeyCode[event.keyCode] else { return nil }
         if editing, !textRemapKeys.contains(base) { return nil }
-        // Ctrl+Y 는 입력 칸에서 Cmd+Shift+Z(다시 실행)다.
+        // In a text field, Ctrl+Y is Cmd+Shift+Z (redo).
         var newFlags = event.modifierFlags
         var key = base
         if base == "y" {
@@ -123,7 +123,7 @@ enum GlobalKeyHandler {
                                 isARepeat: event.isARepeat, keyCode: base == "y" ? 6 : event.keyCode)
     }
 
-    /// 주소창·검색 상자·이름 편집처럼 글자를 입력하는 중인지.
+    /// Whether text is being typed, as in the address bar, search field or rename.
     static func isEditingText(in window: NSWindow?) -> Bool {
         window?.firstResponder is NSText
     }
@@ -134,7 +134,7 @@ enum GlobalKeyHandler {
 }
 
 extension BrowserViewController {
-    /// 파일 목록에 포커스가 있을 때의 키 (F1, F3, F4, N1, N2, F13).
+    /// Keys while the file list has focus (F1, F3, F4, N1, N2, F13).
     func handleListKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch event.keyCode {
@@ -149,7 +149,7 @@ extension BrowserViewController {
             if flags == .option { goBack(nil); return true }
         case 124: // →
             if flags == .option { goForward(nil); return true }
-        case 51: // Backspace: Windows 처럼 뒤로
+        case 51: // Backspace: back, like Windows
             if flags.isEmpty { goBack(nil); return true }
             if flags == .command { moveToTrash(nil); return true }
             if flags == [.command, .option] { deletePermanently(nil); return true }

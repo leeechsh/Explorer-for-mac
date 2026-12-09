@@ -1,7 +1,7 @@
 import AppKit
 import ExplorerCore
 
-/// N4·N5 주소 표시줄. 평소에는 경로 버튼, 편집 모드에서는 텍스트 입력.
+/// N4, N5 address bar. Path buttons normally, a text field in edit mode.
 @MainActor
 final class AddressBar: NSView, NSTextFieldDelegate {
     var onNavigate: ((URL) -> Void)?
@@ -21,7 +21,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         layer?.cornerRadius = Theme.Radius.control
         layer?.borderWidth = 1
         setAccessibilityRole(.group)
-        setAccessibilityLabel(L("주소 표시줄"))
+        setAccessibilityLabel(L("Address bar"))
 
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.imageScaling = .scaleProportionallyUpOrDown
@@ -31,8 +31,8 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         crumbStack.spacing = 0
         crumbStack.detachesHiddenViews = true
         crumbStack.translatesAutoresizingMaskIntoConstraints = false
-        // 창 크기를 밀어내지 않는다. 자리가 모자라면 조각을 겹치지 않고 앞쪽 조각부터 숨긴다 (visibility priority).
-        // 창 크기를 밀어내지 않는다. 자리가 모자라면 layout() 에서 앞쪽 조각부터 숨긴다.
+        // Don't push the window size. When short of room, hide pieces from the front instead of overlapping them (visibility priority).
+        // Don't push the window size. When short of room, layout() hides pieces from the front.
         crumbStack.setClippingResistancePriority(.defaultLow, for: .horizontal)
         addSubview(crumbStack)
 
@@ -46,7 +46,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         editField.cell?.isScrollable = true
         editField.delegate = self
         editField.isHidden = true
-        editField.setAccessibilityLabel(L("주소"))
+        editField.setAccessibilityLabel(L("Address"))
         addSubview(editField)
 
         NSLayoutConstraint.activate([
@@ -72,7 +72,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         updateColors()
     }
 
-    /// 검색 상자와 같은 테두리: 평소, 마우스를 올렸을 때, 편집 중 accent (DESIGN 2장).
+    /// Same border as the search field: normal, hovered, and accent while editing (DESIGN §2).
     private var isHovered = false { didSet { if isHovered != oldValue { updateColors() } } }
 
     private func updateColors() {
@@ -89,10 +89,10 @@ final class AddressBar: NSView, NSTextFieldDelegate {
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
-    // MARK: 경로 버튼
+    // MARK: Path buttons
 
-    /// 자리가 모자라면 Windows 처럼 앞쪽 조각부터 숨긴다. 마지막 조각은 늘 보인다.
-    /// NSStackView 의 visibility priority 는 창 크기를 밀어내지 않는 설정에서 조각을 숨기지 않아 직접 계산한다.
+    /// When short of room, hide pieces from the front, like Windows. The last piece always shows.
+    /// NSStackView's visibility priority does not hide pieces when set not to push the window size, so this computes it directly.
     override func layout() {
         super.layout()
         let views = crumbStack.arrangedSubviews
@@ -117,7 +117,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
     func setLocation(crumbs: [Breadcrumb], path: String, icon: NSImage) {
         let pathChanged = self.path != path
         if iconView.image !== icon { iconView.image = icon }
-        // 조각이 그대로면 단추를 다시 만들지 않는다. 탭 전환·창 표시 때마다 주소 줄이 다시 그려지지 않게 한다.
+        // Don't rebuild the buttons when the pieces are unchanged, so the address row is not redrawn on every tab switch or window show.
         guard crumbs != self.crumbs || crumbStack.arrangedSubviews.isEmpty else {
             self.path = path
             if isEditing, pathChanged { editField.stringValue = path }
@@ -127,31 +127,31 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         self.path = path
         for view in crumbStack.arrangedSubviews { view.removeFromSuperview() }
         for (index, crumb) in crumbs.enumerated() {
-            // 경로 조각. 마우스를 올리면 hoverFill (DESIGN 4장).
+            // Path piece. hoverFill on hover (DESIGN §4).
             let button = ThemedButton(title: crumb.title, symbol: nil, target: self, action: #selector(crumbClicked(_:)))
             button.horizontalPadding = 6
             button.tag = index
             button.lineBreakMode = .byTruncatingMiddle
-            // 마지막 조각만 줄어들 수 있다. 나머지는 줄지 않고 통째로 숨는다.
+            // Only the last piece can shrink. The rest hide whole instead of shrinking.
             let isLast = index == crumbs.count - 1
             button.setContentCompressionResistancePriority(isLast ? .defaultLow : .defaultHigh, for: .horizontal)
             button.toolTip = crumb.url.path
             crumbStack.addArrangedSubview(button)
 
-            // 조각 사이의 › . 누르면 하위 폴더 메뉴 (N4).
+            // › between pieces. Clicking it opens a subfolder menu (N4).
             let chevron = ThemedButton(title: "›", symbol: nil, target: self, action: #selector(chevronClicked(_:)))
             chevron.font = .systemFont(ofSize: 15, weight: .regular)
             chevron.horizontalPadding = 3
             chevron.fixedSize = NSSize(width: 18, height: 26)
-            chevron.setAccessibilityLabel(L("하위 폴더"))
+            chevron.setAccessibilityLabel(L("Subfolders"))
             chevron.tag = index
-            chevron.toolTip = L("%@의 하위 폴더", crumb.title)
+            chevron.toolTip = L("Subfolders of %@", crumb.title)
             crumbStack.addArrangedSubview(chevron)
         }
-        // 바로 배치한다. 다음 배치로 미루면 새 위치의 다른 부분보다 주소 줄이 한 박자 늦게 바뀐다.
+        // Lay out right away. Deferring to the next layout makes the address row change a beat later than the rest of the new location.
         needsLayout = true
         layoutSubtreeIfNeeded()
-        // 위치가 그대로면 편집 중인 입력을 덮어쓰지 않는다. 탭을 다시 붙일 때도 이 함수가 불린다.
+        // If the location is unchanged, don't overwrite text being edited. This is also called when a tab is reattached.
         if isEditing, pathChanged { editField.stringValue = path }
     }
 
@@ -160,7 +160,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         onNavigate?(crumbs[sender.tag].url)
     }
 
-    /// `>` 를 누르면 그 폴더의 하위 폴더 메뉴. 폴더는 백그라운드에서 읽고 다 읽으면 메뉴를 띄운다.
+    /// Clicking `>` shows that folder's subfolder menu. The folder is read in the background and the menu shows when done.
     @objc private func chevronClicked(_ sender: NSButton) {
         guard crumbs.indices.contains(sender.tag) else { return }
         let base = crumbs[sender.tag].url
@@ -174,13 +174,13 @@ final class AddressBar: NSView, NSTextFieldDelegate {
                 let folders = ((try? DirectoryLister.contents(of: base, showHidden: showHidden)) ?? []).filter(\.isNavigable)
                 return FileSorter.sorted(folders, by: ExplorerCore.SortOrder()).map { ($0.name, $0.url) }
             }.value
-            // 읽는 사이 다른 폴더로 갔거나 창이 닫혔으면 띄우지 않는다.
+            // Don't show it if another folder was opened or the window closed meanwhile.
             guard let self, let sender, sender.window != nil, self.path == path, !self.isEditing else { return }
             self.showFolderMenu(entries, below: sender)
         }
     }
 
-    /// 한 메뉴에 아이콘과 함께 넣는 폴더 수. 나머지는 잘라 버리지 않고 "더 보기" 하위 메뉴에 묶어 넣는다 (L2).
+    /// Folders put in one menu with icons. The rest are not cut off but grouped in a "More" submenu (L2).
     private static let menuPageSize = 200
 
     private func showFolderMenu(_ entries: [(String, URL)], below sender: NSButton) {
@@ -195,7 +195,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
             while !rest.isEmpty {
                 let page = rest.prefix(Self.menuPageSize)
                 rest = rest.dropFirst(Self.menuPageSize)
-                let more = NSMenuItem(title: L("더 보기 (%d개 더)", page.count + rest.count), action: nil, keyEquivalent: "")
+                let more = NSMenuItem(title: L("More (%d more)", page.count + rest.count), action: nil, keyEquivalent: "")
                 let submenu = NSMenu()
                 for (title, url) in page {
                     addFolderItem(to: submenu, title: title, url: url, icon: false)
@@ -207,14 +207,14 @@ final class AddressBar: NSView, NSTextFieldDelegate {
             }
         }
         if menu.items.isEmpty {
-            let empty = NSMenuItem(title: L("하위 폴더 없음"), action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: L("No subfolders"), action: nil, keyEquivalent: "")
             empty.isEnabled = false
             menu.addItem(empty)
         }
         UI.popUp(menu, below: sender)
     }
 
-    /// icon 이 false 면 파일마다 아이콘을 읽지 않고 일반 폴더 기호를 쓴다.
+    /// With icon false, use the plain folder symbol instead of reading each file's icon.
     private func addFolderItem(to menu: NSMenu, title: String, url: URL, icon withIcon: Bool = true) {
         let item = NSMenuItem(title: title, action: #selector(menuFolderChosen(_:)), keyEquivalent: "")
         item.target = self
@@ -229,9 +229,9 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         if let url = sender.representedObject as? URL { onNavigate?(url) }
     }
 
-    // MARK: 편집 모드
+    // MARK: Edit mode
 
-    /// 경로 버튼 사이 빈 곳을 누르면 편집 모드.
+    /// Clicking empty space between path buttons enters edit mode.
     override func mouseDown(with event: NSEvent) {
         if !isEditing { beginEditing() } else { super.mouseDown(with: event) }
     }
@@ -246,7 +246,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
         editField.currentEditor()?.selectAll(nil)
     }
 
-    /// 편집 중인 입력과 선택 범위. 탭을 바꿨다 돌아올 때 이어서 편집하는 데 쓴다.
+    /// Text being edited and its selection. Used to resume editing after switching tabs and back.
     struct Draft {
         let text: String
         let selection: NSRange
@@ -295,7 +295,7 @@ final class AddressBar: NSView, NSTextFieldDelegate {
     }
 }
 
-/// 오른쪽 둥근 검색 상자. NSSearchField 의 기본 테두리를 끄고 주소 상자와 같은 모양으로 감싼다.
+/// Rounded search field on the right. Turns off NSSearchField's default border and wraps it in the same shape as the address field.
 @MainActor
 final class SearchBox: NSView {
     let field: ThemedSearchField
@@ -335,7 +335,7 @@ final class SearchBox: NSView {
         updateColors()
     }
 
-    /// 상자 어디를 눌러도 입력을 시작한다.
+    /// Clicking anywhere in the field starts input.
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(field)
     }
@@ -356,10 +356,10 @@ final class SearchBox: NSView {
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
-    // MARK: 폭
+    // MARK: Width
 
-    /// 평소에는 주소 줄 폭의 22% (180~280), 입력 중이거나 검색어가 있으면 34% (240~400) 로 넓어진다.
-    /// 우선순위는 windowSizeStayPut(500) 아래, 주소 상자 hugging(250) 위다. 높으면 창이 넓어지지 못한다.
+    /// 22% of the address row width normally (180–280), widening to 34% (240–400) while typing or with a search term.
+    /// Priority sits below windowSizeStayPut (500) and above the address field's hugging (250). Higher would stop the window from widening.
     private var compactWidth: [NSLayoutConstraint] = []
     private var expandedWidth: [NSLayoutConstraint] = []
 
@@ -378,7 +378,7 @@ final class SearchBox: NSView {
     private var isExpanded = false {
         didSet {
             guard isExpanded != oldValue, !compactWidth.isEmpty else { return }
-            // 창이 화면에 없으면 움직임 없이 바로 바꾼다. 첫 배치 전에 애니메이션하면 상자가 제자리로 날아든다.
+            // If the window is not on screen, change at once without motion. Animating before the first layout makes the field fly into place.
             guard window?.isVisible == true else {
                 NSLayoutConstraint.deactivate(isExpanded ? compactWidth : expandedWidth)
                 NSLayoutConstraint.activate(isExpanded ? expandedWidth : compactWidth)
@@ -394,13 +394,13 @@ final class SearchBox: NSView {
         }
     }
 
-    /// 검색어가 바뀌거나 입력을 끝냈을 때 부른다.
+    /// Called when the search term changes or input ends.
     func updateWidth() {
         isExpanded = isFocused || !field.stringValue.isEmpty
     }
 }
 
-/// 입력을 시작하고 끝낼 때 알려 주는 검색 칸. 검색 상자 테두리 색에 쓴다.
+/// Search field that reports when input starts and ends. Used for the search field border color.
 @MainActor
 final class ThemedSearchField: NSSearchField {
     var onFocusChange: ((Bool) -> Void)?

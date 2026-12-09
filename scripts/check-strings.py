@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check literal Swift L/CL keys and English .strings format arguments.
+"""Check literal Swift L/CL keys and translated .strings format arguments.
 
 Run from any directory. Extra translations are reported; missing keys, malformed
 tables, duplicate keys and incompatible printf arguments cause a nonzero exit.
@@ -129,8 +129,8 @@ def placeholders(text):
 
 
 def languages():
-    """Every translated language. Korean is the source text, so ko.lproj stays empty."""
-    return sorted(p.name for p in (ROOT / "Resources").glob("*.lproj") if p.name != "ko.lproj")
+    """Every translated language. English is the source text, so en.lproj holds no translations."""
+    return sorted(p.name for p in (ROOT / "Resources").glob("*.lproj") if p.name != "en.lproj")
 
 
 def check(directory, function, filename, language):

@@ -1,7 +1,7 @@
 import AppKit
 import ExplorerCore
 
-/// 메인 메뉴. 대부분 target 을 비워 응답자 체인으로 키 창의 BrowserViewController 에 보낸다.
+/// Main menu. Most items leave target empty so the responder chain sends them to the key window's BrowserViewController.
 @MainActor
 enum MainMenu {
     typealias B = BrowserViewController
@@ -46,108 +46,108 @@ enum MainMenu {
     }
 
     private static func appMenu() -> NSMenu {
-        let menu = NSMenu(title: L("탐색기"))
-        add(menu, L("탐색기 정보"), #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
-        add(menu, L("업데이트 확인…"), #selector(UpdateController.checkForUpdates(_:)), target: UpdateController.shared)
-        add(menu, L("자동으로 업데이트 확인"), #selector(UpdateController.toggleAutomaticChecks(_:)), target: UpdateController.shared)
+        let menu = NSMenu(title: L("Explorer"))
+        add(menu, L("About Explorer"), #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+        add(menu, L("Check for Updates…"), #selector(UpdateController.checkForUpdates(_:)), target: UpdateController.shared)
+        add(menu, L("Check for Updates Automatically"), #selector(UpdateController.toggleAutomaticChecks(_:)), target: UpdateController.shared)
         menu.addItem(.separator())
-        let services = NSMenu(title: L("서비스"))
-        add(menu, L("서비스"), nil).submenu = services
+        let services = NSMenu(title: L("Services"))
+        add(menu, L("Services"), nil).submenu = services
         NSApp.servicesMenu = services
         menu.addItem(.separator())
-        add(menu, L("탐색기 가리기"), #selector(NSApplication.hide(_:)), "h")
-        add(menu, L("기타 가리기"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
-        add(menu, L("모두 보기"), #selector(NSApplication.unhideAllApplications(_:)))
+        add(menu, L("Hide Explorer"), #selector(NSApplication.hide(_:)), "h")
+        add(menu, L("Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
+        add(menu, L("Show All"), #selector(NSApplication.unhideAllApplications(_:)))
         menu.addItem(.separator())
-        add(menu, L("탐색기 종료"), #selector(NSApplication.terminate(_:)), "q")
+        add(menu, L("Quit Explorer"), #selector(NSApplication.terminate(_:)), "q")
         return menu
     }
 
     private static func fileMenu() -> NSMenu {
-        let menu = NSMenu(title: L("파일"))
-        add(menu, L("새 창"), #selector(AppDelegate.newWindow(_:)), "n")
-        add(menu, L("새 탭"), #selector(AppDelegate.newTab(_:)), "t")
-        add(menu, L("새 폴더"), #selector(B.newFolder(_:)), "n", [.command, .shift])
-        add(menu, L("새 텍스트 문서"), #selector(B.newTextFile(_:)))
-        add(menu, L("복제"), #selector(B.duplicateSelection(_:)), "d")
+        let menu = NSMenu(title: L("File"))
+        add(menu, L("New Window"), #selector(AppDelegate.newWindow(_:)), "n")
+        add(menu, L("New Tab"), #selector(AppDelegate.newTab(_:)), "t")
+        add(menu, L("New Folder"), #selector(B.newFolder(_:)), "n", [.command, .shift])
+        add(menu, L("New Text Document"), #selector(B.newTextFile(_:)))
+        add(menu, L("Duplicate"), #selector(B.duplicateSelection(_:)), "d")
         menu.addItem(.separator())
-        add(menu, L("열기"), #selector(B.openSelection(_:)), key(NSDownArrowFunctionKey))
-        add(menu, L("새 탭에서 열기"), #selector(B.openInNewTab(_:)))
+        add(menu, L("Open"), #selector(B.openSelection(_:)), key(NSDownArrowFunctionKey))
+        add(menu, L("Open in new tab"), #selector(B.openInNewTab(_:)))
         menu.addItem(.separator())
-        add(menu, L("탭 닫기"), #selector(NSWindow.performClose(_:)), "w")
+        add(menu, L("Close Tab"), #selector(NSWindow.performClose(_:)), "w")
         menu.addItem(.separator())
-        add(menu, L("이름 바꾸기"), #selector(B.renameSelection(_:)), key(NSF2FunctionKey), [])
-        add(menu, L("휴지통으로 이동"), #selector(B.moveToTrash(_:)), "\u{8}")
-        add(menu, L("영구적으로 삭제…"), #selector(B.deletePermanently(_:)), "\u{8}", [.command, .option])
+        add(menu, L("Rename"), #selector(B.renameSelection(_:)), key(NSF2FunctionKey), [])
+        add(menu, L("Move to Trash"), #selector(B.moveToTrash(_:)), "\u{8}")
+        add(menu, L("Delete Permanently…"), #selector(B.deletePermanently(_:)), "\u{8}", [.command, .option])
         menu.addItem(.separator())
-        add(menu, L("ZIP 파일로 압축"), #selector(B.compressSelection(_:)))
-        add(menu, L("압축 풀기"), #selector(B.extractSelection(_:)))
+        add(menu, L("Compress to ZIP file"), #selector(B.compressSelection(_:)))
+        add(menu, L("Extract All"), #selector(B.extractSelection(_:)))
         menu.addItem(.separator())
-        add(menu, L("속성"), #selector(B.showProperties(_:)), "i")
-        add(menu, L("터미널에서 열기"), #selector(B.openInTerminal(_:)))
-        add(menu, L("Finder 에서 보기"), #selector(B.revealInFinder(_:)))
+        add(menu, L("Properties"), #selector(B.showProperties(_:)), "i")
+        add(menu, L("Open in Terminal"), #selector(B.openInTerminal(_:)))
+        add(menu, L("Show in Finder"), #selector(B.revealInFinder(_:)))
         return menu
     }
 
     private static func editMenu() -> NSMenu {
-        let menu = NSMenu(title: L("편집"))
-        add(menu, L("실행 취소"), #selector(B.undo(_:)), "z")
-        add(menu, L("다시 실행"), #selector(B.redo(_:)), "z", [.command, .shift])
+        let menu = NSMenu(title: L("Edit"))
+        add(menu, L("Undo"), #selector(B.undo(_:)), "z")
+        add(menu, L("Redo"), #selector(B.redo(_:)), "z", [.command, .shift])
         menu.addItem(.separator())
-        add(menu, L("잘라내기"), #selector(B.cut(_:)), "x")
-        add(menu, L("복사"), #selector(B.copy(_:)), "c")
-        add(menu, L("붙여넣기"), #selector(B.paste(_:)), "v")
-        add(menu, L("여기로 이동"), #selector(B.pasteMove(_:)), "v", [.command, .option])
-        add(menu, L("경로로 복사"), #selector(B.copyPath(_:)), "c", [.command, .shift])
+        add(menu, L("Cut"), #selector(B.cut(_:)), "x")
+        add(menu, L("Copy"), #selector(B.copy(_:)), "c")
+        add(menu, L("Paste"), #selector(B.paste(_:)), "v")
+        add(menu, L("Move Here"), #selector(B.pasteMove(_:)), "v", [.command, .option])
+        add(menu, L("Copy as path"), #selector(B.copyPath(_:)), "c", [.command, .shift])
         menu.addItem(.separator())
-        add(menu, L("모두 선택"), #selector(NSResponder.selectAll(_:)), "a")
-        add(menu, L("선택 반전"), #selector(B.invertSelection(_:)))
+        add(menu, L("Select all"), #selector(NSResponder.selectAll(_:)), "a")
+        add(menu, L("Invert selection"), #selector(B.invertSelection(_:)))
         menu.addItem(.separator())
-        add(menu, L("검색"), #selector(B.focusSearch(_:)), "f")
+        add(menu, L("Search"), #selector(B.focusSearch(_:)), "f")
         return menu
     }
 
     private static func viewMenu() -> NSMenu {
-        let menu = NSMenu(title: L("보기"))
+        let menu = NSMenu(title: L("View"))
         for mode in ViewMode.allCases {
             add(menu, mode.title, #selector(B.setViewModeFromMenu(_:)), "\(mode.rawValue)", tag: mode.rawValue)
         }
         menu.addItem(.separator())
-        let sort = NSMenu(title: L("정렬 기준"))
+        let sort = NSMenu(title: L("Sort by"))
         for (index, key) in SortKey.allCases.enumerated() {
             add(sort, key.title, #selector(B.setSortKeyFromMenu(_:)), tag: index)
         }
         sort.addItem(.separator())
-        add(sort, L("오름차순"), #selector(B.setSortDirectionFromMenu(_:)), tag: 1)
-        add(sort, L("내림차순"), #selector(B.setSortDirectionFromMenu(_:)), tag: 0)
-        add(menu, L("정렬 기준"), nil).submenu = sort
+        add(sort, L("Ascending"), #selector(B.setSortDirectionFromMenu(_:)), tag: 1)
+        add(sort, L("Descending"), #selector(B.setSortDirectionFromMenu(_:)), tag: 0)
+        add(menu, L("Sort by"), nil).submenu = sort
         menu.addItem(.separator())
-        add(menu, L("숨긴 항목"), #selector(B.toggleHiddenFiles(_:)), ".", [.command, .shift])
-        add(menu, L("파일 확장명"), #selector(B.toggleExtensions(_:)))
-        add(menu, L("미리 보기 창"), #selector(B.togglePreviewPane(_:)), "p", .option)
+        add(menu, L("Hidden items"), #selector(B.toggleHiddenFiles(_:)), ".", [.command, .shift])
+        add(menu, L("File name extensions"), #selector(B.toggleExtensions(_:)))
+        add(menu, L("Preview pane"), #selector(B.togglePreviewPane(_:)), "p", .option)
         menu.addItem(.separator())
-        let theme = NSMenu(title: L("테마"))
+        let theme = NSMenu(title: L("Theme"))
         for option in AppState.ThemeMode.allCases {
             add(theme, option.title, #selector(AppDelegate.setTheme(_:)), tag: option.rawValue, target: AppDelegate.shared)
         }
-        add(menu, L("테마"), nil).submenu = theme
+        add(menu, L("Theme"), nil).submenu = theme
         menu.addItem(.separator())
-        add(menu, L("새로 고침"), #selector(B.refresh(_:)), "r")
-        add(menu, L("주소 표시줄로 이동"), #selector(B.focusAddressBar(_:)), "l")
+        add(menu, L("Refresh"), #selector(B.refresh(_:)), "r")
+        add(menu, L("Go to Address Bar"), #selector(B.focusAddressBar(_:)), "l")
         menu.addItem(.separator())
-        add(menu, L("전체 화면"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+        add(menu, L("Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
         return menu
     }
 
     private static func goMenu() -> NSMenu {
-        let menu = NSMenu(title: L("이동"))
-        add(menu, L("뒤로"), #selector(B.goBack(_:)), "[")
-        add(menu, L("앞으로"), #selector(B.goForward(_:)), "]")
-        add(menu, L("상위 폴더"), #selector(B.goUp(_:)), key(NSUpArrowFunctionKey))
+        let menu = NSMenu(title: L("Go"))
+        add(menu, L("Back"), #selector(B.goBack(_:)), "[")
+        add(menu, L("Forward"), #selector(B.goForward(_:)), "]")
+        add(menu, L("Enclosing Folder"), #selector(B.goUp(_:)), key(NSUpArrowFunctionKey))
         menu.addItem(.separator())
-        add(menu, L("내 Mac"), #selector(B.goToFolder(_:)), "c", [.command, .option], rep: Location.thisMac)
-        add(menu, L("홈"), #selector(B.goToFolder(_:)), "h", [.command, .shift], rep: Location.home)
-        // Finder 와 같은 단축키.
+        add(menu, L("This Mac"), #selector(B.goToFolder(_:)), "c", [.command, .option], rep: Location.thisMac)
+        add(menu, L("Home"), #selector(B.goToFolder(_:)), "h", [.command, .shift], rep: Location.home)
+        // Same shortcuts as Finder.
         var keys: [String: (String, NSEvent.ModifierFlags)] = [Location.key(Location.applications): ("a", [.command, .shift])]
         for (dir, shortcut) in [(FileManager.SearchPathDirectory.desktopDirectory, ("d", NSEvent.ModifierFlags([.command, .shift]))),
                                 (.documentDirectory, ("o", [.command, .shift])), (.downloadsDirectory, ("l", [.command, .option]))] {
@@ -158,43 +158,43 @@ enum MainMenu {
             add(menu, folder.title, #selector(B.goToFolder(_:)), shortcut?.0 ?? "", shortcut?.1 ?? [], rep: folder.url)
         }
         if let trash = Location.trash {
-            add(menu, L("휴지통"), #selector(B.goToFolder(_:)), rep: trash)
+            add(menu, L("Trash"), #selector(B.goToFolder(_:)), rep: trash)
         }
         menu.addItem(.separator())
-        add(menu, L("주소 입력…"), #selector(B.focusAddressBar(_:)), "g", [.command, .shift])
+        add(menu, L("Go to Folder…"), #selector(B.focusAddressBar(_:)), "g", [.command, .shift])
         return menu
     }
 
     private static func windowMenu() -> NSMenu {
-        let menu = NSMenu(title: L("윈도우"))
-        add(menu, L("최소화"), #selector(NSWindow.performMiniaturize(_:)), "m")
-        add(menu, L("확대/축소"), #selector(NSWindow.performZoom(_:)))
+        let menu = NSMenu(title: L("Window"))
+        add(menu, L("Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m")
+        add(menu, L("Zoom"), #selector(NSWindow.performZoom(_:)))
         menu.addItem(.separator())
-        add(menu, L("다음 탭 보기"), #selector(NSWindow.selectNextTab(_:)), "\t", .control)
-        add(menu, L("이전 탭 보기"), #selector(NSWindow.selectPreviousTab(_:)), "\t", [.control, .shift])
-        add(menu, L("탭을 왼쪽으로 이동"), #selector(BrowserTabsController.moveTabLeft(_:)))
-        add(menu, L("탭을 오른쪽으로 이동"), #selector(BrowserTabsController.moveTabRight(_:)))
-        add(menu, L("탭을 새 창으로 이동"), #selector(NSWindow.moveTabToNewWindow(_:)))
-        add(menu, L("모든 창 병합"), #selector(NSWindow.mergeAllWindows(_:)))
+        add(menu, L("Show Next Tab"), #selector(NSWindow.selectNextTab(_:)), "\t", .control)
+        add(menu, L("Show Previous Tab"), #selector(NSWindow.selectPreviousTab(_:)), "\t", [.control, .shift])
+        add(menu, L("Move Tab Left"), #selector(BrowserTabsController.moveTabLeft(_:)))
+        add(menu, L("Move Tab Right"), #selector(BrowserTabsController.moveTabRight(_:)))
+        add(menu, L("Move Tab to New Window"), #selector(NSWindow.moveTabToNewWindow(_:)))
+        add(menu, L("Merge All Windows"), #selector(NSWindow.mergeAllWindows(_:)))
         menu.addItem(.separator())
-        add(menu, L("파일 작업 진행률 보기"), #selector(AppDelegate.showFileProgress(_:)), target: AppDelegate.shared)
+        add(menu, L("Show File Operation Progress"), #selector(AppDelegate.showFileProgress(_:)), target: AppDelegate.shared)
         menu.addItem(.separator())
-        add(menu, L("모두 앞으로 가져오기"), #selector(NSApplication.arrangeInFront(_:)))
+        add(menu, L("Bring All to Front"), #selector(NSApplication.arrangeInFront(_:)))
         return menu
     }
 
     private static func helpMenu() -> NSMenu {
-        let menu = NSMenu(title: L("도움말"))
+        let menu = NSMenu(title: L("Help"))
         let links = ProjectLinks.shared
-        add(menu, L("탐색기 도움말"), #selector(ProjectLinks.openHelp(_:)), target: links)
-        add(menu, L("문제 보고…"), #selector(ProjectLinks.reportIssue(_:)), target: links)
+        add(menu, L("Explorer Help"), #selector(ProjectLinks.openHelp(_:)), target: links)
+        add(menu, L("Report an Issue…"), #selector(ProjectLinks.reportIssue(_:)), target: links)
         menu.addItem(.separator())
-        add(menu, L("GitHub 에서 별 주기"), #selector(ProjectLinks.openRepository(_:)), target: links)
+        add(menu, L("Star on GitHub"), #selector(ProjectLinks.openRepository(_:)), target: links)
         return menu
     }
 }
 
-/// 도움말 메뉴가 여는 GitHub 페이지. 도움말은 앱 언어에 맞는 README 를 연다. README 는 영어와 중국어 간체만 둔다.
+/// GitHub pages opened from the Help menu. Help opens the README for the app language. READMEs exist only in English and Simplified Chinese.
 @MainActor
 final class ProjectLinks: NSObject {
     static let shared = ProjectLinks()
@@ -217,11 +217,11 @@ final class ProjectLinks: NSObject {
 extension SortKey {
     var title: String {
         switch self {
-        case .name: return L("이름")
-        case .dateModified: return L("수정한 날짜")
-        case .type: return L("유형")
-        case .size: return L("크기")
-        case .dateCreated: return L("만든 날짜")
+        case .name: return L("Name")
+        case .dateModified: return L("Date modified")
+        case .type: return L("Type")
+        case .size: return L("Size")
+        case .dateCreated: return L("Date created")
         }
     }
 }

@@ -1,1 +1,27 @@
-/* 한국어 Core 문구는 소스 원문을 그대로 쓴다. 이 파일이 없으면 개발 언어(en) 표로 넘어간다. */
+/* Korean Core text. Keys are the English source text. */
+
+/* File and folder names */
+"%@ - Copy" = "%@ - 복사본";
+"New folder" = "새 폴더";
+"New Text Document.txt" = "새 텍스트 문서.txt";
+"File folder" = "파일 폴더";
+"File" = "파일";
+"Home" = "홈";
+
+/* File operation errors */
+"The name is invalid: %@" = "잘못된 이름입니다: %@";
+"An item with the same name already exists: %@" = "같은 이름의 항목이 이미 있습니다: %@";
+"The destination folder is inside the source folder: %@" = "대상 폴더가 원본 폴더 안에 있습니다: %@";
+"The destination item contains the source: %@" = "대상 항목이 원본을 포함하고 있습니다: %@";
+"Item not found: %@" = "항목을 찾을 수 없습니다: %@";
+"The file operation was canceled." = "파일 작업이 취소되었습니다.";
+"Permanent deletion failed: %@\n%@\nDeleted:\n%@" = "영구 삭제 실패: %@\n%@\n삭제 완료:\n%@";
+"There are no items to compress." = "압축할 항목이 없습니다.";
+"Not a folder: %@" = "폴더가 아닙니다: %@";
+"The archive operation failed (%d)." = "압축 작업에 실패했습니다 (%d).";
+"%@\nRestore failed: %@" = "%@\n복구 실패: %@";
+"Cannot determine the Trash location: %@" = "휴지통 위치를 확인할 수 없습니다: %@";
+"%@\nHidden backup failed: %@" = "%@\n숨김 백업 실패: %@";
+"No safe backup folder is available: %@" = "안전한 백업 폴더가 없습니다: %@";
+"No backup folder is available on the same volume: %@" = "같은 볼륨에 백업 폴더가 없습니다: %@";
+"Cannot verify the ZIP filename headers." = "ZIP 파일 이름 헤더를 확인할 수 없습니다.";

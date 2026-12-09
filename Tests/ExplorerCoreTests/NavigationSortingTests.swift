@@ -4,7 +4,7 @@ import XCTest
 
 final class NavigationSortingTests: TemporaryDirectoryTestCase {
     private func item(_ name: String, directory: Bool = false, package: Bool = false,
-                      size: Int64? = nil, type: String = "파일", date: Date? = nil) -> FileItem {
+                      size: Int64? = nil, type: String = "File", date: Date? = nil) -> FileItem {
         FileItem(url: root.appendingPathComponent(name), name: name, isDirectory: directory, isPackage: package,
                  isHidden: false, isSymlink: false, size: size, dateModified: date, dateCreated: date,
                  typeDescription: type, fileExtension: URL(fileURLWithPath: name).pathExtension)
@@ -125,7 +125,7 @@ final class NavigationSortingTests: TemporaryDirectoryTestCase {
     func testBreadcrumbsStartAtHomeForHomeDescendants() {
         let home = manager.homeDirectoryForCurrentUser
         let crumbs = AddressResolver.breadcrumbs(for: home.appendingPathComponent("Documents/project"))
-        XCTAssertEqual(crumbs.map(\.title), ["홈", "Documents", "project"])
+        XCTAssertEqual(crumbs.map(\.title), ["Home", "Documents", "project"])
         XCTAssertEqual(crumbs.first?.url.path, home.path)
         XCTAssertEqual(crumbs.last?.url.path, home.appendingPathComponent("Documents/project").path)
     }

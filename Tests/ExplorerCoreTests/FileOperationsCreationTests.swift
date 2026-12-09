@@ -59,9 +59,9 @@ final class FileOperationsCreationTests: TemporaryDirectoryTestCase {
         let first = try FileOperations.createFolder(in: root)
         let second = try FileOperations.createFolder(in: root)
         let third = try FileOperations.createFolder(in: root)
-        XCTAssertEqual(try resultURL(first).lastPathComponent, "새 폴더")
-        XCTAssertEqual(try resultURL(second).lastPathComponent, "새 폴더 (2)")
-        XCTAssertEqual(try resultURL(third).lastPathComponent, "새 폴더 (3)")
+        XCTAssertEqual(try resultURL(first).lastPathComponent, "New folder")
+        XCTAssertEqual(try resultURL(second).lastPathComponent, "New folder (2)")
+        XCTAssertEqual(try resultURL(third).lastPathComponent, "New folder (3)")
         XCTAssertEqual(first.record, .created(try resultURL(first)))
         XCTAssertTrue(try FileItem.load(resultURL(second)).isDirectory)
     }
@@ -70,9 +70,9 @@ final class FileOperationsCreationTests: TemporaryDirectoryTestCase {
         let first = try FileOperations.createFile(in: root)
         let second = try FileOperations.createFile(in: root)
         let third = try FileOperations.createFile(in: root)
-        XCTAssertEqual(try resultURL(first).lastPathComponent, "새 텍스트 문서.txt")
-        XCTAssertEqual(try resultURL(second).lastPathComponent, "새 텍스트 문서 (2).txt")
-        XCTAssertEqual(try resultURL(third).lastPathComponent, "새 텍스트 문서 (3).txt")
+        XCTAssertEqual(try resultURL(first).lastPathComponent, "New Text Document.txt")
+        XCTAssertEqual(try resultURL(second).lastPathComponent, "New Text Document (2).txt")
+        XCTAssertEqual(try resultURL(third).lastPathComponent, "New Text Document (3).txt")
         XCTAssertEqual(try Data(contentsOf: resultURL(first)).count, 0)
         XCTAssertEqual(second.record, .created(try resultURL(second)))
     }
@@ -91,13 +91,13 @@ final class FileOperationsCreationTests: TemporaryDirectoryTestCase {
     }
 
     func testCreateDoesNotOverwriteAnExistingItemOfAnotherType() throws {
-        let original = try file("새 폴더", "keep")
+        let original = try file("New folder", "keep")
         let folder = try resultURL(FileOperations.createFolder(in: root))
-        XCTAssertEqual(folder.lastPathComponent, "새 폴더 (2)")
+        XCTAssertEqual(folder.lastPathComponent, "New folder (2)")
         XCTAssertEqual(try text(original), "keep")
-        try self.folder("새 텍스트 문서.txt")
+        try self.folder("New Text Document.txt")
         let file = try resultURL(FileOperations.createFile(in: root))
-        XCTAssertEqual(file.lastPathComponent, "새 텍스트 문서 (2).txt")
+        XCTAssertEqual(file.lastPathComponent, "New Text Document (2).txt")
     }
 
     func testUniqueNameHandlesExtensionsDotfilesAndFolders() throws {

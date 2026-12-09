@@ -26,15 +26,15 @@ final class FileOperationsTransferTests: TemporaryDirectoryTestCase {
         let source = try file("report.txt")
         let first = try resultURL(FileOperations.copy([source], to: root, conflict: .skip))
         let second = try resultURL(FileOperations.copy([source], to: root, conflict: .replace))
-        XCTAssertEqual(first.lastPathComponent, "report - 복사본.txt")
-        XCTAssertEqual(second.lastPathComponent, "report - 복사본 (2).txt")
+        XCTAssertEqual(first.lastPathComponent, "report - Copy.txt")
+        XCTAssertEqual(second.lastPathComponent, "report - Copy (2).txt")
         XCTAssertEqual(try text(source), try text(second))
     }
 
     func testCopyDottedDirectoryPreservesItsWholeName() throws {
         let source = try folder("release.v1")
         let target = try resultURL(FileOperations.copy([source], to: root, conflict: .keepBoth))
-        XCTAssertEqual(target.lastPathComponent, "release.v1 - 복사본")
+        XCTAssertEqual(target.lastPathComponent, "release.v1 - Copy")
     }
 
     func testCopyReplaceMergesDirectoryAndPreservesDestinationOnlyFiles() throws {

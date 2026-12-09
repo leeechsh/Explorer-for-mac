@@ -20,7 +20,7 @@ final class FilesystemSupportTests: TemporaryDirectoryTestCase {
         XCTAssertTrue(directory.isDirectory)
         XCTAssertTrue(directory.isNavigable)
         XCTAssertNil(directory.size)
-        XCTAssertEqual(directory.typeDescription, "파일 폴더")
+        XCTAssertEqual(directory.typeDescription, "File folder")
         let package = try FileItem.load(folder("Example.app"))
         XCTAssertTrue(package.isPackage)
         XCTAssertFalse(package.isNavigable)

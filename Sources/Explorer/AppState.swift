@@ -1,7 +1,7 @@
 import AppKit
 import ExplorerCore
 
-/// 모든 창이 함께 쓰는 설정, 잘라내기 상태, 실행 취소 기록, 빠른 액세스.
+/// Settings, cut state, undo history and Quick access shared by every window.
 @MainActor
 final class AppState {
     static let shared = AppState()
@@ -10,30 +10,30 @@ final class AppState {
     static let clipboardChanged = Notification.Name("Explorer.clipboardChanged")
     static let pinsChanged = Notification.Name("Explorer.pinsChanged")
     static let volumesChanged = Notification.Name("Explorer.volumesChanged")
-    /// 파일 작업이 끝났다. userInfo["folders"] 는 바뀐 폴더 [URL], 없으면 전부 다시 읽는다.
+    /// A file operation finished. userInfo["folders"] holds the changed folders [URL]; without it everything is reread.
     static let filesChanged = Notification.Name("Explorer.filesChanged")
 
     private let defaults = UserDefaults.standard
 
-    /// V4 숨김 항목 표시.
+    /// V4 show hidden items.
     var showHidden: Bool {
         didSet { defaults.set(showHidden, forKey: "showHidden"); post(Self.settingsChanged) }
     }
 
-    /// V5 확장자 표시. 기본은 켬.
+    /// V5 show file extensions. On by default.
     var showExtensions: Bool {
         didSet { defaults.set(showExtensions, forKey: "showExtensions"); post(Self.settingsChanged) }
     }
 
-    /// 화면 테마. 보기 > 테마 메뉴에서 고르고 저장한다 (DESIGN 6장).
+    /// Appearance theme. Chosen and saved from View > Theme (DESIGN §6).
     enum ThemeMode: Int, CaseIterable {
         case system, light, dark
 
         var title: String {
             switch self {
-            case .system: return L("시스템")
-            case .light: return L("라이트")
-            case .dark: return L("다크")
+            case .system: return L("System")
+            case .light: return L("Light")
+            case .dark: return L("Dark")
             }
         }
     }
@@ -50,18 +50,18 @@ final class AppState {
         }
     }
 
-    /// F2 잘라내기 상태. 시스템 대지와의 연동은 ClipboardBridge 가 맡는다.
+    /// F2 cut state. ClipboardBridge syncs it with the system pasteboard.
     var clipboard = FileClipboard()
-    /// 잘라내기를 기록한 시점의 대지 changeCount. 다르면 다른 앱이 대지를 바꾼 것이다.
+    /// Pasteboard changeCount when the cut was recorded. If it differs, another app changed the pasteboard.
     var clipboardChangeCount = -1
 
     private(set) var undoStack: [FileOperationRecord] = []
     private(set) var redoStack: [FileOperationRecord] = []
 
-    /// 모든 창의 파일 작업, 실행 취소, 다시 실행을 차례대로 실행한다.
+    /// Runs file operations, undo and redo from every window one after another.
     let operations = SerialOperationQueue()
 
-    /// N7 빠른 액세스 고정 폴더.
+    /// N7 folders pinned to Quick access.
     lazy var pins = PinnedFolderStore(storageURL: Self.supportDirectory.appendingPathComponent("pinned.json"))
 
     private init() {
@@ -82,7 +82,7 @@ final class AppState {
         return dir
     }
 
-    // MARK: 실행 취소 (F7)
+    // MARK: Undo (F7)
 
     func pushUndo(_ record: FileOperationRecord?) {
         guard let record else { return }
@@ -91,22 +91,22 @@ final class AppState {
         redoStack.removeAll()
     }
 
-    /// 실행 취소가 성공한 뒤에만 기록을 옮긴다. 큐 안에서만 부르므로 맨 위 기록이 그대로다.
+    /// Moves the record only after the undo succeeds. Only called inside the queue, so the top record is unchanged.
     func completeUndo(redo: FileOperationRecord?) {
         guard !undoStack.isEmpty else { return }
         undoStack.removeLast()
         if let redo { redoStack.append(redo) }
     }
 
-    /// 다시 실행 결과는 다시 실행 기록을 지우지 않고 실행 취소 쪽에 쌓는다.
+    /// A redo result goes onto the undo side without clearing the redo history.
     func completeRedo(undo: FileOperationRecord?) {
         guard !redoStack.isEmpty else { return }
         redoStack.removeLast()
         if let undo { undoStack.append(undo) }
     }
 
-    /// 정상 종료 직전에 부른다. 실행 취소 기록이 모두 사라지므로 그 기록이 쥔 숨김 백업도 지운다.
-    /// 세션 중에는 지우지 않는다. 다른 기록이 같은 백업을 다시 쓸 수 있기 때문이다.
+    /// Called just before a normal quit. All undo records go away, so the hidden backups they hold are deleted too.
+    /// Not during the session, because another record may reuse the same backup.
     func discardAllBackups() {
         for record in undoStack + redoStack {
             _ = try? FileOperations.discardBackups(for: record)
@@ -115,26 +115,26 @@ final class AppState {
         redoStack.removeAll()
     }
 
-    /// 비정상 종료로 남은 복사 스테이징과 완료된 백업 중 하루 넘은 것을 회수한다.
+    /// Reclaims copy staging left by a crash and completed backups older than a day.
     nonisolated static func cleanupStaleArtifactsInBackground() {
         DispatchQueue.global(qos: .utility).async {
             _ = try? FileOperations.cleanupStaleArtifacts(olderThan: Date().addingTimeInterval(-86_400))
         }
     }
 
-    // MARK: 빠른 액세스
+    // MARK: Quick access
 
     func togglePin(_ url: URL) {
         if pins.isPinned(url) { pins.unpin(url) } else { pins.pin(url) }
         post(Self.pinsChanged)
     }
 
-    /// 폴더를 빠른 액세스의 position 자리에 고정한다. 이미 고정된 폴더는 그 자리로 옮긴다.
+    /// Pins a folder at position in Quick access. An already pinned folder moves to that position.
     func pin(_ urls: [URL], at position: Int) {
         var target = max(0, position)
         for url in urls {
             if let from = pins.folders.firstIndex(where: { Location.same($0, url) }) {
-                // 앞에서 빼면 뒤쪽 자리가 하나씩 당겨진다.
+                // Removing an earlier item shifts the later positions up by one.
                 if from < target { target -= 1 }
                 pins.move(from: from, to: min(target, pins.folders.count - 1))
             } else {
@@ -155,15 +155,15 @@ final class AppState {
     }
 }
 
-/// 앞 작업이 끝나야 다음 작업을 시작하는 큐. 작업은 MainActor 에서 시작하고 무거운 일은 직접 백그라운드로 보낸다.
-/// 실행 취소처럼 앞 작업의 결과(기록 스택)에 기대는 작업도 순서가 보장된다.
-/// 실행 중이거나 기다리는 작업 수를 세어, 앱 종료가 작업을 끊지 않도록 알려 준다 (R1).
+/// Queue that starts each operation only after the previous one ends. Operations start on the MainActor and send heavy work to the background themselves.
+/// Operations that depend on an earlier result (the record stack), such as undo, keep their order too.
+/// Counts running and waiting operations so quitting does not cut them off (R1).
 @MainActor
 final class SerialOperationQueue {
     private var tail: Task<Void, Never>?
-    /// 실행 중이거나 차례를 기다리는 작업 수.
+    /// Number of operations running or waiting their turn.
     private(set) var pendingCount = 0
-    /// 마지막 작업이 끝나 큐가 비었을 때 부른다.
+    /// Called when the last operation ends and the queue is empty.
     var onIdle: (() -> Void)?
 
     var isBusy: Bool { pendingCount > 0 }
@@ -180,7 +180,7 @@ final class SerialOperationQueue {
             guard let self else { return }
             self.pendingCount -= 1
             guard self.pendingCount == 0 else { return }
-            // 작업을 기다리던 쪽의 마무리(목록 갱신 등)가 먼저 돌도록 한 번 미룬다.
+            // Defer once so the waiting side's follow-up (list refresh and so on) runs first.
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     if self.pendingCount == 0 { self.onIdle?() }

@@ -1,7 +1,7 @@
 import AppKit
 
-/// 탐색기 창 하나. 탭(N8)은 macOS 창 탭이 아니라 자체 탭 줄(TabStripView)과 탭별 BrowserViewController 로 만든다.
-/// 제목 표시줄은 투명하게 하고 그 자리에 탭 줄을 둔다. 신호등 버튼은 탭 줄 가운데 높이로 옮긴다.
+/// One Explorer window. Tabs (N8) are not macOS window tabs but our own tab strip (TabStripView) and one BrowserViewController per tab.
+/// The title bar is transparent and the tab strip sits in its place. The traffic lights move to the tab strip's vertical center.
 @MainActor
 final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     let tabs: BrowserTabsController
@@ -11,7 +11,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         self.init(browsers: [BrowserViewController(url: url)])
     }
 
-    /// 다른 창에서 떼어 온 탭으로 새 창을 만들 때도 쓴다.
+    /// Also used to build a new window from a tab torn off another window.
     init(browsers: [BrowserViewController], frame: NSRect? = nil) {
         tabs = BrowserTabsController(browsers: browsers)
         let window = BrowserWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 720),
@@ -35,8 +35,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         }
         cascadeIfNeeded(window)
         tabs.onLayout = { [weak self] in self?.positionTrafficLights() }
-        // AppKit 이 제목 표시줄을 다시 배치하면(창 표시, 제목·대표 파일 변경, 외형 변경 등) 신호등이 제자리로
-        // 돌아간다. 다음 차례에 옮기면 제자리 모습이 한 번 그려져 깜박이므로, 틀이 바뀌는 그 자리에서 바로 옮긴다.
+        // When AppKit lays out the title bar again (window shown, title or represented file changed, appearance changed and so on), the traffic lights
+        // go back to their default place. Moving them on the next pass would draw that place once and flicker, so move them right where the frame changes.
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
         let container = buttons.first?.superview?.superview
         for view in buttons + [container].compactMap({ $0 }) {
@@ -47,15 +47,15 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private var isPositioningTrafficLights = false
-    /// 옮기는 도중에 AppKit 이 버튼을 또 옮겼다. 한 번 더 맞춘다.
+    /// AppKit moved the buttons again during our move. Align once more.
     private var trafficLightsMovedDuringPass = false
     private var trafficLightsCheckScheduled = false
 
     @objc private func titlebarFrameChanged(_ note: Notification) {
-        // 옮기는 도중의 알림을 버리면 그사이 AppKit 이 옮긴 버튼(예: 확대 버튼)이 제자리에 남는다.
+        // Dropping notifications sent during our move would leave a button AppKit moved meanwhile (the zoom button, say) in its default place.
         guard !isPositioningTrafficLights else { trafficLightsMovedDuringPass = true; return }
         positionTrafficLights()
-        // AppKit 이 알림 뒤에 같은 배치 안에서 또 옮기는 경우를 위해 다음 차례에 한 번 더 확인한다.
+        // AppKit may move them again within the same layout after the notification, so check once more on the next pass.
         guard !trafficLightsCheckScheduled else { return }
         trafficLightsCheckScheduled = true
         DispatchQueue.main.async { [weak self] in
@@ -65,8 +65,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     }
 
     override func showWindow(_ sender: Any?) {
-        // 첫 탭은 창에 붙기 전에 보여져 포커스를 두지 못했다. 그대로 띄우면 AppKit 이 키 뷰 순서의 첫 칸인
-        // 검색 상자에 포커스를 주고, 검색 상자가 넓어졌다가 파일 목록으로 포커스가 옮겨 갈 때 다시 줄어든다.
+        // The first tab was shown before joining the window, so it could not take focus. Showing the window as is lets AppKit give focus to
+        // the search field, first in the key view loop; the field widens, then shrinks again when focus moves to the file list.
         if let window, window.firstResponder === window { tabs.selectedBrowser?.restoreFocus() }
         super.showWindow(sender)
         positionTrafficLights()
@@ -78,8 +78,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         tabs.tearDownAll()
         onClose?()
-        // AppKit 은 닫힌 창 객체를 한동안 놓지 않는다 (NSApp 의 이전 키 창 등). 창이 탭 컨트롤러와
-        // 모든 탭의 화면을 계속 쥐고 있지 않도록 닫힌 뒤 내용을 떼어 낸다. 남는 것은 빈 창 껍데기뿐이다.
+        // AppKit holds closed window objects for a while (NSApp's previous key window and so on). Detach the contents after closing
+        // so the window does not keep holding the tab controller and every tab's view. Only an empty window shell remains.
         if let window = notification.object as? NSWindow {
             DispatchQueue.main.async { window.contentViewController = nil }
         }
@@ -93,14 +93,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     func windowWillEnterFullScreen(_ notification: Notification) { tabs.setFullScreen(true) }
     func windowWillExitFullScreen(_ notification: Notification) { tabs.setFullScreen(false) }
 
-    /// 신호등 버튼을 탭 줄 가운데 높이로 내린다. AppKit 이 제목 표시줄을 다시 배치하면 되돌아가므로
-    /// 크기가 바뀔 때마다 다시 부른다.
+    /// Lowers the traffic lights to the tab strip's vertical center. AppKit puts them back whenever it lays out the title bar,
+    /// so this runs again on every resize.
     func positionTrafficLights() {
         guard let window, !window.styleMask.contains(.fullScreen), !isPositioningTrafficLights,
               let close = window.standardWindowButton(.closeButton),
               let titlebar = close.superview, let container = titlebar.superview else { return }
-        // 여기서 바꾸는 틀도 알림을 보낸다. 그 알림으로 다시 들어오지 않게 막되, 도중에 버튼이 또 움직였으면
-        // 모두 제자리에 설 때까지 (몇 번 안에) 다시 맞춘다.
+        // Frames changed here send notifications too. Keep those from re-entering, but if a button moved again meanwhile,
+        // align again (a few times at most) until all of them settle.
         isPositioningTrafficLights = true
         defer { isPositioningTrafficLights = false }
         for _ in 0..<4 {
@@ -140,7 +140,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
-/// 제목 표시줄 없이도 키 창이 될 수 있는 탐색기 창.
+/// Explorer window that can become key without a title bar.
 @MainActor
 final class BrowserWindow: NSWindow {
     override var canBecomeKey: Bool { true }
@@ -148,15 +148,15 @@ final class BrowserWindow: NSWindow {
 }
 
 extension NSWindow {
-    /// 탐색기 창이면 탭 관리자.
+    /// The tab manager, if this is an Explorer window.
     @MainActor var browserTabs: BrowserTabsController? { contentViewController as? BrowserTabsController }
-    /// 탐색기 창의 활성 탭.
+    /// Active tab of an Explorer window.
     @MainActor var activeBrowser: BrowserViewController? { browserTabs?.selectedBrowser }
 }
 
-/// 창 하나의 탭 묶음. 탭마다 BrowserViewController 하나를 두어 기록(N1)과 상태가 탭별로 따로다.
-/// 활성 탭의 화면만 창에 붙이고 나머지는 떼어 둔다.
-/// "탭 닫기"(Cmd+W)와 탭 전환 메뉴는 응답자 체인에서 창보다 먼저 이 컨트롤러가 받는다.
+/// The tabs of one window. Each tab has its own BrowserViewController, so history (N1) and state are per tab.
+/// Only the active tab's view is attached to the window; the rest stay detached.
+/// "Close Tab" (Cmd+W) and tab switching menus reach this controller before the window in the responder chain.
 @MainActor
 final class BrowserTabsController: NSViewController, NSMenuItemValidation {
     private(set) var browsers: [BrowserViewController] = []
@@ -164,7 +164,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
     private let strip = TabStripView()
     private let stripBackground = MicaView(tintAlpha: 0.88, color: Theme.tabStripBackground)
     private let container = NSView()
-    /// 창이 닫혀 모든 탭을 정리했다. 닫힌 창에 질문을 띄우지 않는 데 쓴다 (R3).
+    /// The window closed and every tab was cleaned up. Used to avoid asking questions in a closed window (R3).
     private(set) var isClosed = false
     var onLayout: (() -> Void)?
 
@@ -209,7 +209,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         showSelected(focus: false)
     }
 
-    // MARK: 탭 추가·제거
+    // MARK: Adding and removing tabs
 
     private func attach(_ browser: BrowserViewController) {
         addChild(browser)
@@ -223,12 +223,12 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         select(position)
     }
 
-    /// 탭을 정리하지 않고 떼어 낸다. 다른 창으로 옮길 때 쓴다.
+    /// Detaches a tab without tearing it down. Used to move it to another window.
     func detach(_ browser: BrowserViewController) {
         guard let index = browsers.firstIndex(where: { $0 === browser }) else { return }
         let wasSelected = index == selectedIndex
         cancelHibernation(of: browser)
-        // 풀어 놓은 탭은 화면이 없다. view 를 부르면 화면을 새로 만든다.
+        // A released tab has no view. Touching view would build a new one.
         browser.viewIfLoaded?.removeFromSuperview()
         browser.removeFromParent()
         browser.onChromeChange = nil
@@ -245,8 +245,8 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         }
     }
 
-    /// 탭 하나를 닫는다. 그 탭의 감시·검색은 멈추고, 이미 시작한 파일 작업은 끝까지 한다 (R1).
-    /// 마지막 탭이면 창을 닫는다.
+    /// Closes one tab. Its watching and search stop; file operations already started run to the end (R1).
+    /// Closes the window if it was the last tab.
     func closeTab(at index: Int) {
         guard browsers.indices.contains(index) else { return }
         guard browsers.count > 1 else {
@@ -280,7 +280,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         reloadStrip()
     }
 
-    // MARK: 선택
+    // MARK: Selection
 
     func select(_ index: Int) {
         guard browsers.indices.contains(index) else { return }
@@ -288,15 +288,15 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
             reloadStrip()
             return
         }
-        // 떠나는 탭의 입력 포커스를 기억해 두었다가 돌아오면 되살린다.
+        // Remember the input focus of the tab being left and restore it on return.
         selectedBrowser?.saveFocus()
         selectedIndex = index
         showSelected(focus: true)
     }
 
-    /// 기다리던 새 탭 보이기를 취소할 때 올린다.
+    /// Bumped to cancel a pending new-tab reveal.
     private var revealGeneration = 0
-    /// 새 탭을 보이고 이전 화면을 떼는 일. 폴더를 다 읽거나 0.25초가 지나면 먼저 오는 쪽이 한 번 한다.
+    /// Shows the new tab and detaches the previous view. Runs once, on whichever comes first: the folder finishes reading or 0.25 s pass.
     private var pendingReveal: (() -> Void)?
 
     private func reveal(_ generation: Int) {
@@ -306,7 +306,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         action()
     }
 
-    /// 직전에 탭을 바꾼 시각. ⌃Tab 을 누르고 있는 것처럼 연달아 바꾸면 섞지 않고 바로 바꾼다.
+    /// When the tab last changed. Rapid switching, as when holding ⌃Tab, switches at once without a crossfade.
     private var lastTabSwapAt: CFTimeInterval = 0
 
     private func fadeTabSwap() {
@@ -333,8 +333,8 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         guard let browser = selectedBrowser else { removeOutgoing(keeping: nil); return }
         UI.pin(browser.view, to: container)
         if !browser.hasLoadedContents, outgoing.contains(where: { $0 !== browser.view }), view.window != nil {
-            // 새 탭이나 풀어 놓았던 탭은 화면을 방금 만들어 목록이 비어 있다. 폴더를 다 읽을 때까지
-            // (길어도 0.25초) 이전 화면을 보여 주고 한 번에 바꾼다. 빈 목록과 탐색 창이 깜박이지 않는다.
+            // A new or released tab has just built its view and its list is empty. Keep showing the previous view until the folder is read
+            // (0.25 s at most), then switch in one go, so the empty list and navigation pane never flash.
             browser.view.alphaValue = 0
             let generation = revealGeneration
             pendingReveal = { [weak self, weak browser] in
@@ -344,12 +344,12 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
                 removeOutgoing(keeping: browser.view)
             }
             browser.whenContentsLoaded { [weak self] in self?.reveal(generation) }
-            // 타이머에는 Sendable 한 것(약한 self 와 세대 번호)만 넘긴다.
+            // Pass only Sendable things (a weak self and the generation number) to the timer.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
                 MainActor.assumeIsolated { self?.reveal(generation) }
             }
         } else {
-            // 다른 탭 화면에서 넘어오면 짧게 섞어 바꾼다. 같은 탭을 다시 보일 때는 그대로 둔다.
+            // Coming from another tab's view, crossfade briefly. Showing the same tab again changes nothing.
             if outgoing.contains(where: { $0 !== browser.view }) { fadeTabSwap() }
             browser.view.alphaValue = 1
             removeOutgoing(keeping: browser.view)
@@ -359,17 +359,17 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         browser.restoreFocus()
     }
 
-    // MARK: 숨은 탭 풀어 놓기
+    // MARK: Releasing hidden tabs
 
-    /// 숨은 탭은 이만큼 지나면 화면과 목록을 버리고 상태만 남긴다. 그 안에 돌아오면 바로 보인다.
-    /// 시험할 때는 `-TabHibernationDelay 초` 로 줄일 수 있다.
+    /// After this long, a hidden tab drops its view and list and keeps only its state. Coming back sooner shows it right away.
+    /// For testing, shorten it with `-TabHibernationDelay seconds`.
     static var hibernationDelay: TimeInterval {
         let override = UserDefaults.standard.double(forKey: "TabHibernationDelay")
         return override > 0 ? override : 30
     }
     private var hibernationTimers: [ObjectIdentifier: Timer] = [:]
 
-    /// 고른 탭의 예약은 지우고, 숨은 탭 중 화면이 있는 것은 풀어 놓기를 예약한다.
+    /// Clears the schedule of the selected tab and schedules release for hidden tabs that have a view.
     private func scheduleHibernation() {
         guard !isClosed else { return }
         for browser in browsers {
@@ -393,8 +393,8 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         hibernationTimers.removeValue(forKey: ObjectIdentifier(browser))?.invalidate()
     }
 
-    /// 숨은 탭을 상태만 든 새 컨트롤러로 바꾼다. 탭 줄의 이름·아이콘은 그대로이고, 고르면 화면을 새로 만들어
-    /// 같은 폴더·기록·정렬·보기·선택·스크롤 위치로 되살린다. 지금 할 수 없는 탭(검색 중 등)은 나중에 다시 본다.
+    /// Replaces a hidden tab with a new controller holding only its state. The tab strip name and icon stay; selecting it builds a new view
+    /// restored to the same folder, history, sort, view, selection and scroll position. Tabs that cannot be released now (searching and so on) are checked again later.
     private func hibernate(_ browser: BrowserViewController) {
         guard !isClosed, let index = browsers.firstIndex(where: { $0 === browser }), index != selectedIndex else { return }
         guard browser.canHibernate else {
@@ -410,7 +410,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         MemoryRelief.schedule()
     }
 
-    /// 메모리가 부족하다는 알림: 기다리지 않고 숨은 탭을 모두 풀어 놓는다.
+    /// Low memory notice: release every hidden tab without waiting.
     func hibernateHiddenTabs() {
         for browser in browsers where browser !== selectedBrowser && browser.isViewLoaded {
             cancelHibernation(of: browser)
@@ -428,16 +428,16 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         if browser === selectedBrowser { updateWindowTitle() }
     }
 
-    /// 창 제목은 보이지 않지만 윈도우 메뉴, Mission Control, 손쉬운 사용에 쓰인다.
+    /// The window title is not visible, but the Window menu, Mission Control and accessibility use it.
     private func updateWindowTitle() {
         guard let browser = selectedBrowser, let window = view.window else { return }
-        // 바꿀 때마다 AppKit 이 제목 표시줄을 다시 배치하므로 달라졌을 때만 넣는다.
+        // AppKit lays out the title bar again on every change, so only set it when it differs.
         let represented = browser.isThisMac ? nil : browser.currentURL
         guard window.title != browser.windowTitle || window.representedURL != represented else { return }
         if window.title != browser.windowTitle { window.title = browser.windowTitle }
         if window.representedURL != represented { window.representedURL = represented }
-        // 제목이나 대표 파일을 바꾸면 AppKit 이 확대 버튼을 알림 없이 제자리로 되돌린다. 다음 배치까지 두면
-        // 그 모습이 한 번 그려져 깜박이므로 그리기 전에 바로 다시 옮긴다.
+        // Changing the title or represented file makes AppKit put the zoom button back without a notification. Leaving it until the next layout
+        // draws it once and flickers, so move it again right away before drawing.
         onLayout?()
     }
 
@@ -451,9 +451,9 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         onLayout?()
     }
 
-    // MARK: 메뉴 (응답자 체인)
+    // MARK: Menus (responder chain)
 
-    /// Cmd+W "탭 닫기". 제목 표시줄의 닫기 버튼은 창에 바로 보내므로 창 전체를 닫는다.
+    /// Cmd+W "Close Tab". The title bar's close button goes straight to the window, so it closes the whole window.
     @objc func performClose(_ sender: Any?) {
         closeTab(at: selectedIndex)
     }
@@ -468,7 +468,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         select((selectedIndex + browsers.count - 1) % browsers.count)
     }
 
-    /// 지금 탭을 한 칸 왼쪽·오른쪽으로 옮긴다. 마우스 없이 순서를 바꾸는 길이다 (손쉬운 사용).
+    /// Moves the current tab one place left or right. A way to reorder without the mouse (accessibility).
     @objc func moveTabLeft(_ sender: Any?) {
         moveTab(from: selectedIndex, to: selectedIndex - 1)
     }
@@ -477,8 +477,8 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
         moveTab(from: selectedIndex, to: selectedIndex + 1)
     }
 
-    /// 질문 시트가 붙은 탐색기 창이 있다. 시트는 응답을 기다리는 파일 작업 큐와 이어져 있으므로
-    /// 그동안 탭을 창 사이로 옮기지 않는다. 시트의 창을 닫으면 응답할 길이 없어 큐가 멈춘다 (RD-H1).
+    /// An Explorer window has a question sheet. The sheet is tied to the file operation queue waiting for an answer,
+    /// so tabs don't move between windows meanwhile. Closing the sheet's window would leave no way to answer and stall the queue (RD-H1).
     private var hasPendingSheet: Bool {
         NSApp.windows.contains { $0.browserTabs != nil && $0.attachedSheet != nil }
     }
@@ -523,7 +523,7 @@ final class BrowserTabsController: NSViewController, NSMenuItemValidation {
     }
 }
 
-/// 탭 컨트롤러의 바탕. 배치가 끝날 때마다 신호등 버튼 위치를 다시 맞춘다.
+/// Background of the tab controller. Realigns the traffic lights after every layout.
 @MainActor
 private final class TabsRootView: NSView {
     var onLayout: (() -> Void)?
@@ -533,12 +533,12 @@ private final class TabsRootView: NSView {
     }
 }
 
-/// 탭이나 창을 닫아 해제한 메모리를 시스템에 돌려준다. malloc 은 해제한 페이지를 다시 쓰려고 붙잡아 두어
-/// 활동 모니터의 메모리 값(footprint)이 줄지 않는다. 닫힌 뒤 정리가 끝날 즈음 한 번만 돌려준다.
-/// 다만 기본 malloc 은 작은 블록을 여러 창의 객체와 같은 페이지에 섞어 두어, 창을 모두 닫아도 살아 있는
-/// 객체가 조금씩 남은 페이지는 돌려주지 못한다 (창 8개를 열고 닫으면 36MB → 85MB 로 남았다).
-/// 그래서 Info.plist 의 LSEnvironment 로 MallocSpaceEfficient=1 을 켠다. 같은 시험에서 30MB 로 돌아오고
-/// 최고치도 154MB → 108MB 로 줄며 CPU 시간은 같았다. Finder·Dock·open 으로 띄울 때만 적용된다.
+/// Returns memory freed by closing tabs or windows to the system. malloc keeps freed pages around for reuse,
+/// so Activity Monitor's memory figure (footprint) does not drop. Return it once, around when cleanup after closing ends.
+/// The default malloc, though, mixes small blocks from several windows' objects on the same pages, so even with every window closed,
+/// pages with a few live objects left cannot be returned (opening and closing 8 windows left 36 MB → 85 MB).
+/// So Info.plist's LSEnvironment turns on MallocSpaceEfficient=1. In the same test it went back to 30 MB,
+/// the peak fell from 154 MB to 108 MB, and CPU time stayed the same. It applies only when launched from Finder, the Dock or open.
 @MainActor
 enum MemoryRelief {
     private static var pending = false

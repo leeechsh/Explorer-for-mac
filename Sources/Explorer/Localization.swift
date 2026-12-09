@@ -1,25 +1,25 @@
 import Foundation
 
-/// 화면 문구. 한국어 원문이 키이고 영어는 Resources/en.lproj/Localizable.strings 에 둔다.
-/// 번역이 없거나 번들 밖에서 실행하면 원문(한국어)을 그대로 쓴다.
+/// UI text. The English source text is the key; translations live in Resources/<language>.lproj/Localizable.strings.
+/// Without a translation, or when running outside the bundle, the English source text is used as is.
 func L(_ key: String) -> String {
     Bundle.main.localizedString(forKey: key, value: nil, table: nil)
 }
 
-/// 서식 문구. 키에 %@, %d 같은 자리표시자를 넣는다. 영어 번역에서 순서를 바꾸려면 %1$@ 처럼 쓴다.
+/// Formatted text. Put placeholders such as %@ and %d in the key. Translations reorder them with %1$@ and the like.
 func L(_ key: String, _ arguments: CVarArg...) -> String {
     String(format: L(key), locale: Locale.current, arguments: arguments)
 }
 
-/// 항목 개수 문구. 영어 단수·복수를 맞추려고 1개일 때는 따로 키를 둔다 ("1 item" / "16 items").
+/// Item count text. A separate key for one item keeps English singular and plural right ("1 item" / "16 items").
 func L(count: Int) -> String {
-    count == 1 ? L("1개 항목") : L("%d개 항목", count)
+    count == 1 ? L("1 item") : L("%d items", count)
 }
 
 enum AppLanguage {
-    /// 번들이 시스템 언어 설정에 따라 고른 언어 코드. 한국어 표에는 이 키가 없어 원문 "__language__" 가 나온다.
+    /// Language code the bundle picked from the system language settings. Without a table the key "__language__" comes back unchanged.
     static let code: String = {
         let value = Bundle.main.localizedString(forKey: "__language__", value: nil, table: nil)
-        return value == "__language__" ? "ko" : value
+        return value == "__language__" ? "en" : value
     }()
 }

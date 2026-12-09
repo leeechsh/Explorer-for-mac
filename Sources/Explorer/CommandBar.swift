@@ -1,8 +1,8 @@
 import AppKit
 
-/// 명령 모음: "새로 만들기 ▾", 잘라내기·복사·붙여넣기·이름 바꾸기·삭제 아이콘 묶음, 구분선,
-/// "정렬 ▾" "보기 ▾" "···" 순서 (DESIGN 1장). 바탕은 주소 줄과 같고 위 구분선이 없어 한 덩어리로 보인다.
-/// 아래 구분선 하나가 도구 영역과 본문을 나눈다 (DESIGN 6장).
+/// Command bar: "New ▾", the cut, copy, paste, rename and delete icon group, a divider,
+/// then "Sort ▾", "View ▾" and "···" (DESIGN §1). Same background as the address row with no divider above, so they read as one block.
+/// A single divider below separates the toolbar area from the content (DESIGN §6).
 @MainActor
 final class CommandBar: FillView {
     private weak var browser: BrowserViewController?
@@ -19,19 +19,19 @@ final class CommandBar: FillView {
         bottomDivider = true
         typealias B = BrowserViewController
 
-        // "새로 만들기" 도 정렬·보기와 같은 모양의 메뉴 버튼이다. 강조 바탕을 두지 않는다.
-        newButton = textButton(L("새로 만들기"), symbol: "plus", action: #selector(showNewMenu(_:)))
-        cutButton = UI.toolButton("scissors", tip: L("잘라내기 (⌘X)"), target: browser, action: #selector(B.cut(_:)))
-        copyButton = UI.toolButton("doc.on.doc", tip: L("복사 (⌘C)"), target: browser, action: #selector(B.copy(_:)))
-        pasteButton = UI.toolButton("clipboard", tip: L("붙여넣기 (⌘V)"), target: browser, action: #selector(B.paste(_:)))
-        renameButton = UI.toolButton("character.cursor.ibeam", tip: L("이름 바꾸기 (F2)"), target: browser,
+        // "New" is a menu button shaped like Sort and View too, with no accent background.
+        newButton = textButton(L("New"), symbol: "plus", action: #selector(showNewMenu(_:)))
+        cutButton = UI.toolButton("scissors", tip: L("Cut (⌘X)"), target: browser, action: #selector(B.cut(_:)))
+        copyButton = UI.toolButton("doc.on.doc", tip: L("Copy (⌘C)"), target: browser, action: #selector(B.copy(_:)))
+        pasteButton = UI.toolButton("clipboard", tip: L("Paste (⌘V)"), target: browser, action: #selector(B.paste(_:)))
+        renameButton = UI.toolButton("character.cursor.ibeam", tip: L("Rename (F2)"), target: browser,
                                      action: #selector(B.renameSelection(_:)))
-        deleteButton = UI.toolButton("trash", tip: L("삭제 (Delete)"), target: browser, action: #selector(B.moveToTrash(_:)))
-        let sortButton = textButton(L("정렬"), symbol: "arrow.up.arrow.down", action: #selector(showSortMenu(_:)))
-        let viewButton = textButton(L("보기"), symbol: "rectangle.grid.1x2", action: #selector(showViewMenu(_:)))
-        let moreButton = UI.toolButton("ellipsis", tip: L("자세히 보기"), target: self, action: #selector(showMoreMenu(_:)))
+        deleteButton = UI.toolButton("trash", tip: L("Delete (⌦)"), target: browser, action: #selector(B.moveToTrash(_:)))
+        let sortButton = textButton(L("Sort"), symbol: "arrow.up.arrow.down", action: #selector(showSortMenu(_:)))
+        let viewButton = textButton(L("View"), symbol: "rectangle.grid.1x2", action: #selector(showViewMenu(_:)))
+        let moreButton = UI.toolButton("ellipsis", tip: L("See more"), target: self, action: #selector(showMoreMenu(_:)))
 
-        // 모든 버튼은 높이 32, 아이콘 버튼은 32×32 정사각형, 버튼 사이 2, 구분선 양옆 8 로 맞춘다.
+        // All buttons are 32 tall, icon buttons 32×32 squares, 2 between buttons and 8 on each side of the divider.
         for button in [cutButton, copyButton, pasteButton, renameButton, deleteButton, moreButton] as [ThemedButton] {
             button.fixedSize = NSSize(width: Self.buttonHeight, height: Self.buttonHeight)
         }
@@ -103,17 +103,17 @@ final class CommandBar: FillView {
     }
 }
 
-/// V6 상태 표시줄과 보기 전환 버튼. 높이 24, 글자 11 (DESIGN 4장).
+/// V6 status bar and view mode buttons. 24 tall, 11 pt text (DESIGN §4).
 @MainActor
 final class StatusBar: FillView {
     var onModeChange: ((ViewMode) -> Void)?
     private let countLabel = UI.label("", size: Theme.Font.status)
     private let selectionLabel = UI.label("", size: Theme.Font.status)
     private let activityLabel = UI.label("", size: Theme.Font.status, color: Theme.secondaryText)
-    private let detailsButton = ThemedButton(symbol: Theme.symbol("list.bullet", L("자세히"), size: 11), tip: L("자세히 (⌘1)"),
+    private let detailsButton = ThemedButton(symbol: Theme.symbol("list.bullet", L("Details"), size: 11), tip: L("Details (⌘1)"),
                                              target: nil, action: nil)
-    private let iconsButton = ThemedButton(symbol: Theme.symbol("square.grid.2x2", L("큰 아이콘"), size: 11),
-                                           tip: L("큰 아이콘 (⌘4)"), target: nil, action: nil)
+    private let iconsButton = ThemedButton(symbol: Theme.symbol("square.grid.2x2", L("Large icons"), size: 11),
+                                           tip: L("Large icons (⌘4)"), target: nil, action: nil)
 
     init() {
         super.init(Theme.contentBackground)
@@ -148,7 +148,7 @@ final class StatusBar: FillView {
     func update(count: Int, selectedCount: Int, selectedSize: String?) {
         countLabel.stringValue = L(count: count)
         if selectedCount > 0 {
-            selectionLabel.stringValue = (selectedCount == 1 ? L("1개 항목 선택함") : L("%d개 항목 선택함", selectedCount))
+            selectionLabel.stringValue = (selectedCount == 1 ? L("1 item selected") : L("%d items selected", selectedCount))
                 + (selectedSize.map { " \($0)" } ?? "")
         } else {
             selectionLabel.stringValue = ""

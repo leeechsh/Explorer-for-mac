@@ -1,11 +1,11 @@
 import AppKit
 import ExplorerCore
 
-/// 파일 작업 (3.3장). 실제 작업은 Core 가 백그라운드에서 하고, 결과로 목록을 다시 읽는다.
+/// File operations (§3.3). Core does the real work in the background, then the list is reread.
 extension BrowserViewController {
     var selectedURLs: [URL] { fileList.selectedURLs }
 
-    /// 메뉴 항목이 빈 곳 메뉴에서 왔으면 현재 폴더를 대상으로 한다.
+    /// If the menu item came from the empty-space menu, the current folder is the target.
     private func isBackgroundSender(_ sender: Any?) -> Bool {
         ((sender as? NSMenuItem)?.representedObject as? String) == "background"
     }
@@ -17,7 +17,7 @@ extension BrowserViewController {
         return selectedURLs
     }
 
-    // MARK: 열기 (F1, F16)
+    // MARK: Open (F1, F16)
 
     func open(_ items: [FileItem], inNewTab: Bool = false) {
         guard !items.isEmpty else { return }
@@ -56,15 +56,15 @@ extension BrowserViewController {
         let panel = NSOpenPanel()
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowedContentTypes = [.application]
-        panel.prompt = L("열기")
-        panel.message = L("이 파일을 열 앱을 선택하세요.")
+        panel.prompt = L("Open")
+        panel.message = L("Choose an app to open this file.")
         panel.beginSheetModal(for: window) { response in
             guard response == .OK, let app = panel.url else { return }
             NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
         }
     }
 
-    // MARK: 잘라내기 / 복사 / 붙여넣기 (F2, F8, F9, F12)
+    // MARK: Cut / Copy / Paste (F2, F8, F9, F12)
 
     @objc func cut(_ sender: Any?) {
         ClipboardBridge.write(selectedURLs, mode: .cut)
@@ -77,7 +77,7 @@ extension BrowserViewController {
     @objc func paste(_ sender: Any?) {
         guard !isThisMac, let content = ClipboardBridge.readForPaste() else { return }
         var destination = currentURL
-        // 폴더 하나를 우클릭해 붙여넣으면 그 폴더 안으로.
+        // Pasting after right-clicking a single folder pastes into that folder.
         if (sender as? NSMenuItem)?.representedObject as? String == "item",
            let folder = fileList.selectedItems.first, fileList.selectedItems.count == 1, folder.isNavigable {
             destination = folder.url
@@ -90,7 +90,7 @@ extension BrowserViewController {
         }
     }
 
-    /// Cmd+⌥+V: 대지의 항목을 여기로 이동한다. Finder 에서 Cmd+C 한 파일도 옮긴다.
+    /// Cmd+⌥+V: moves the pasteboard items here. Also moves files copied with Cmd+C in Finder.
     @objc func pasteMove(_ sender: Any?) {
         guard !isThisMac, let content = ClipboardBridge.readForPaste() else { return }
         let destination = currentURL
@@ -105,31 +105,31 @@ extension BrowserViewController {
         ClipboardBridge.copyPaths(targetURLs(sender))
     }
 
-    /// 드래그 앤 드롭(F10)과 탐색 창 놓기에서 쓴다.
+    /// Used by drag and drop (F10) and drops on the navigation pane.
     func transfer(_ urls: [URL], to destination: URL, move: Bool) {
         Task { await performTransfer(urls, to: destination, move: move) }
     }
 
-    /// 충돌이 있으면 원본마다 대화상자(F8)로 정책을 묻고 복사·이동한다. 성공하면 true.
-    /// 폴더끼리 부딪치면 병합하고 그 안의 충돌도 하나씩 묻는다. 건너뛴 원본은 작업에 넣지 않는다.
-    /// 앞 작업이 끝난 뒤의 파일 상태로 묻도록 질문도 작업 큐 안에서 한다.
+    /// On conflicts, asks for a policy per source with the dialog (F8), then copies or moves. true on success.
+    /// Folders that clash merge, and conflicts inside them are asked one by one. Skipped sources stay out of the operation.
+    /// Questions are asked inside the operation queue too, so they see the files as left by the previous operation.
     @discardableResult
     func performTransfer(_ urls: [URL], to destination: URL, move: Bool) async -> Bool {
         guard !urls.isEmpty else { return false }
         let state = self.state
         let window = view.window
-        // 기다리는 동안에도 진행률 창에 보이도록 큐에 넣을 때 등록한다.
+        // Register when queuing so it shows in the progress window while waiting too.
         let job = FileProgressCenter.shared.track(move ? .move : .copy, sources: urls, destination: destination)
         let ticket = job.ticket
         let outcome: Result<OperationResult, Error>? = await state.operations.run {
             defer { job.finish() }
-            // 기다리는 중에 취소했으면 충돌을 묻지 않는다.
+            // If canceled while waiting, don't ask about conflicts.
             if job.isCancelled { return .failure(FileOperationError.cancelled) }
             job.prepare()
             let scanned = await Task.detached(priority: .userInitiated) {
                 (ConflictDialog.scan(urls, to: destination), ConflictDialog.isCaseSensitive(destination))
             }.value
-            // 질문 중에 진행률 창에서 취소하면 질문이 닫히고 nil 이 온다.
+            // Canceling in the progress window during a question closes it and returns nil.
             guard !job.isCancelled,
                   let plan = await ConflictDialog.plan(scanned.0, destination: destination, move: move,
                                                        caseSensitive: scanned.1, window: window, job: job),
@@ -155,7 +155,7 @@ extension BrowserViewController {
         return finishOperation(outcome, renameResult: false, folders: folders) != nil
     }
 
-    /// Cmd+D: 선택 항목을 같은 폴더에 "이름 - 복사본" 으로 복제한다. 검색 결과면 항목마다 제 폴더에 만든다.
+    /// Cmd+D: duplicates the selection in the same folder as "name - Copy". In search results, each item is duplicated in its own folder.
     @objc func duplicateSelection(_ sender: Any?) {
         let urls = selectedURLs
         guard !urls.isEmpty, !isThisMac else { return }
@@ -170,7 +170,7 @@ extension BrowserViewController {
         }
         let batches = groups
         Task {
-            // 큐에 넣는 순서와 진행률 창의 순서가 같도록 같은 차례에 등록한다.
+            // Register in the same pass so the queue order matches the progress window order.
             let job = FileProgressCenter.shared.track(.duplicate, sources: urls)
             let ticket = job.ticket
             await runOperation(job: job) {
@@ -184,7 +184,7 @@ extension BrowserViewController {
                         created += result.resultURLs
                     }
                 } catch {
-                    // 앞 폴더에서 만든 복사본은 되돌린다.
+                    // Revert the copies made in earlier folders.
                     for record in records.reversed() { _ = try? FileOperations.undo(record) }
                     throw error
                 }
@@ -194,7 +194,7 @@ extension BrowserViewController {
         }
     }
 
-    // MARK: 삭제 (F4)
+    // MARK: Delete (F4)
 
     @objc func moveToTrash(_ sender: Any?) {
         let urls = selectedURLs
@@ -202,10 +202,10 @@ extension BrowserViewController {
         trash(urls)
     }
 
-    /// 휴지통으로 보낸다. 오래 걸리면 진행률 창에 보이고 취소하면 원래 자리로 되돌린다.
+    /// Sends to the Trash. If it takes long it shows in the progress window; canceling puts items back.
     func trash(_ urls: [URL]) {
         Task {
-            // 큐에 넣는 순서와 진행률 창의 순서가 같도록 같은 차례에 등록한다.
+            // Register in the same pass so the queue order matches the progress window order.
             let job = FileProgressCenter.shared.track(.trash, sources: urls)
             let ticket = job.ticket
             await runOperation(job: job) { try FileOperations.trash(urls, progress: ticket.makeProgress()) }
@@ -218,11 +218,11 @@ extension BrowserViewController {
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = urls.count == 1
-            ? L("'%@'을(를) 영구적으로 삭제하시겠습니까?", urls[0].lastPathComponent)
-            : L("이 %d개 항목을 영구적으로 삭제하시겠습니까?", urls.count)
-        alert.informativeText = L("이 작업은 실행 취소할 수 없습니다.")
-        alert.addButton(withTitle: L("삭제"))
-        alert.addButton(withTitle: L("취소"))
+            ? L("Are you sure you want to permanently delete “%@”?", urls[0].lastPathComponent)
+            : L("Are you sure you want to permanently delete these %d items?", urls.count)
+        alert.informativeText = L("This action can’t be undone.")
+        alert.addButton(withTitle: L("Delete"))
+        alert.addButton(withTitle: L("Cancel"))
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             Task { @MainActor [weak self] in
@@ -234,7 +234,7 @@ extension BrowserViewController {
         }
     }
 
-    // MARK: 이름 바꾸기, 새로 만들기 (F3, F5, F6)
+    // MARK: Rename and create (F3, F5, F6)
 
     @objc func renameSelection(_ sender: Any?) {
         let items = fileList.selectedItems
@@ -248,7 +248,7 @@ extension BrowserViewController {
         Task { await runOperation { try FileOperations.rename(url, to: newName) } }
     }
 
-    /// 검색 중이면 검색을 끝내고 현재 폴더에 만들어 바로 이름을 편집한다.
+    /// While searching, ends the search, creates the item in the current folder and starts editing its name.
     @objc func newFolder(_ sender: Any?) {
         guard !isThisMac else { return }
         if isSearching { endSearch() }
@@ -263,10 +263,10 @@ extension BrowserViewController {
         Task { await runOperation(renameResult: true) { try FileOperations.createFile(in: directory) } }
     }
 
-    // MARK: 실행 취소 (F7)
+    // MARK: Undo (F7)
 
     @objc func undo(_ sender: Any?) {
-        // 주소창·이름 편집 중의 Cmd+Z 는 글자 실행 취소다.
+        // Cmd+Z while editing the address or a name undoes typing.
         if let manager = textUndoManager { manager.undo(); return }
         guard !state.undoStack.isEmpty else { NSSound.beep(); return }
         Task { await runHistory(redo: false) }
@@ -278,8 +278,8 @@ extension BrowserViewController {
         Task { await runHistory(redo: true) }
     }
 
-    /// 실행 취소·다시 실행도 작업 큐에서 차례로 한다. 기록은 실행할 차례에 꺼내고, 성공해야 반대 스택으로 옮긴다.
-    /// 실패하면 Core 가 바꾼 것을 되돌리므로 기록을 그대로 두어 원인을 치운 뒤 다시 시도할 수 있다.
+    /// Undo and redo also run in turn on the operation queue. The record is taken when its turn comes and moves to the opposite stack only on success.
+    /// On failure Core reverts its changes, so the record stays and can be retried after the cause is cleared.
     private func runHistory(redo: Bool) async {
         let state = self.state
         let outcome: Result<Void, Error>? = await state.operations.run {
@@ -301,13 +301,13 @@ extension BrowserViewController {
         reload()
     }
 
-    /// 글자 입력 중이면 그 입력 칸의 실행 취소 관리자.
+    /// The undo manager of the text field being typed in, if any.
     private var textUndoManager: UndoManager? {
         guard GlobalKeyHandler.isEditingText(in: view.window) else { return nil }
         return view.window?.firstResponder?.undoManager
     }
 
-    // MARK: 압축 (F11)
+    // MARK: Compress (F11)
 
     @objc func compressSelection(_ sender: Any?) {
         let urls = selectedURLs
@@ -322,16 +322,16 @@ extension BrowserViewController {
         Task { await runOperation { try FileOperations.extract(zip, to: directory) } }
     }
 
-    // MARK: 선택 (S3)
+    // MARK: Selection (S3)
 
     @objc func invertSelection(_ sender: Any?) {
         fileList.invertSelection()
     }
 
-    // MARK: 기타 (N7, F13, F14, F15)
+    // MARK: Other (N7, F13, F14, F15)
 
     @objc func togglePin(_ sender: Any?) {
-        // 선택한 폴더가 없으면 지금 폴더를 고정한다 (Windows 명령 모음과 같음).
+        // With no folder selected, pin the current folder (as in the Windows command bar).
         let url = ((sender as? NSMenuItem)?.representedObject as? URL)
             ?? fileList.selectedItems.first(where: \.isNavigable)?.url
             ?? (isThisMac ? nil : currentURL)
@@ -360,7 +360,7 @@ extension BrowserViewController {
         PropertiesWindowController.show(for: urls)
     }
 
-    // MARK: 보기 (V3, V4, V5, V7)
+    // MARK: View (V3, V4, V5, V7)
 
     @objc func setViewModeFromMenu(_ sender: NSMenuItem) {
         if let mode = ViewMode(rawValue: sender.tag) { setViewMode(mode) }
@@ -400,11 +400,11 @@ extension BrowserViewController {
         view.window?.makeFirstResponder(searchField)
     }
 
-    // MARK: 공통 실행
+    // MARK: Running operations
 
-    /// Core 작업을 앱 공유 작업 큐에서 백그라운드로 돌리고 실행 취소 기록, 목록 갱신, 오류 표시를 맡는다.
-    /// 창이 닫혀도 작업과 실행 취소 기록은 끝까지 처리한다.
-    /// job 이 있으면 차례가 왔을 때 진행률 창에 시작을 알리고, 끝나면 창에서 뺀다.
+    /// Runs Core work in the background on the app's shared operation queue and handles undo records, list refresh and error display.
+    /// The work and its undo record finish even if the window closes.
+    /// With a job, tells the progress window when its turn starts and removes it from the window when done.
     @discardableResult
     func runOperation(renameResult: Bool = false, job: ProgressJob? = nil,
                       _ work: @escaping @Sendable () throws -> OperationResult) async -> OperationResult? {
@@ -419,7 +419,7 @@ extension BrowserViewController {
         return finishOperation(outcome, renameResult: renameResult, folders: [])
     }
 
-    /// 작업 결과를 화면에 반영한다. folders 와 결과 항목의 폴더는 탐색 창도 다시 읽는다.
+    /// Applies the result to the view. folders and the result items' folders are reread in the navigation pane too.
     @discardableResult
     private func finishOperation(_ outcome: Result<OperationResult, Error>, renameResult: Bool,
                                  folders: [URL]) -> OperationResult? {
@@ -430,7 +430,7 @@ extension BrowserViewController {
             reload(selecting: result.resultURLs, rename: renameResult ? result.resultURLs.first : nil)
             return result
         case .failure(let error):
-            // 사용자가 취소했으면 Core 가 이미 되돌렸다. 알리지 않고 목록만 다시 읽는다.
+            // If the user canceled, Core already reverted. Don't report it; just reread the list.
             if error as? FileOperationError != .cancelled { presentOperationError(error) }
             state.post(AppState.filesChanged)
             reload()
@@ -444,23 +444,23 @@ extension BrowserViewController {
         switch error as? FileOperationError {
         case .partialDeletion(let deleted, let failed, let reason)?:
             alert.alertStyle = .critical
-            alert.messageText = L("일부 항목만 영구 삭제되었습니다.")
+            alert.messageText = L("Only some items were permanently deleted.")
             let shown = deleted.prefix(10).map { "  \($0.path)" }
-            let more = deleted.count > shown.count ? [L("  외 %d개", deleted.count - shown.count)] : []
-            alert.informativeText = ([L("'%@'을(를) 삭제하지 못해 작업을 멈췄습니다.", failed.lastPathComponent),
-                                      L("이유: %@", reason), "",
-                                      deleted.count == 1 ? L("이미 삭제되어 되돌릴 수 없는 항목 1개:")
-                                          : L("이미 삭제되어 되돌릴 수 없는 항목 %d개:", deleted.count)]
+            let more = deleted.count > shown.count ? [L("  and %d more", deleted.count - shown.count)] : []
+            alert.informativeText = ([L("The operation stopped because “%@” couldn’t be deleted.", failed.lastPathComponent),
+                                      L("Reason: %@", reason), "",
+                                      deleted.count == 1 ? L("1 item was already deleted and can’t be restored:")
+                                          : L("%d items were already deleted and can’t be restored:", deleted.count)]
                                      + shown + more).joined(separator: "\n")
         case .destinationContainsSource(let path)?:
-            alert.messageText = L("대상의 같은 이름 항목이 옮기려는 원본을 포함하고 있습니다.")
-            alert.informativeText = L("'%1$@'을(를) 덮어쓰거나 병합하면 원본도 사라지므로 작업을 멈췄습니다. 아무것도 바뀌지 않았습니다.\n\n대상: %2$@",
+            alert.messageText = L("The destination item with the same name contains the source item.")
+            alert.informativeText = L("Replacing or merging “%1$@” would also remove the source, so the operation was stopped. Nothing was changed.\n\nDestination: %2$@",
                                      URL(fileURLWithPath: path).lastPathComponent, path)
         case .destinationInsideSource(let path)?:
-            alert.messageText = L("폴더를 자기 자신이나 그 하위 폴더로 옮기거나 복사할 수 없습니다.")
-            alert.informativeText = L("아무것도 바뀌지 않았습니다.\n\n대상: %@", path)
+            alert.messageText = L("You can’t move or copy a folder into itself or one of its subfolders.")
+            alert.informativeText = L("Nothing was changed.\n\nDestination: %@", path)
         default:
-            alert.messageText = L("작업을 완료할 수 없습니다.")
+            alert.messageText = L("The operation couldn’t be completed.")
             alert.informativeText = error.localizedDescription
         }
         if let window = ConflictDialog.hostWindow(preferring: view.window) {
@@ -471,7 +471,7 @@ extension BrowserViewController {
     }
 }
 
-// MARK: - 메뉴 상태
+// MARK: - Menu state
 
 extension BrowserViewController: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

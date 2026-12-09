@@ -8,13 +8,13 @@ protocol FileListDelegate: AnyObject {
     func fileListMenu(for items: [FileItem]) -> NSMenu?
     func fileListRename(_ item: FileItem, to newName: String)
     func fileListHandleKey(_ event: NSEvent) -> Bool
-    /// 빈 곳에 놓을 때의 대상 폴더. nil 이면 놓을 수 없다.
+    /// Target folder when dropping on empty space. nil means dropping is not allowed.
     func fileListDropDestination() -> URL?
     func fileListDrop(_ urls: [URL], onto folder: URL, operation: NSDragOperation) -> Bool
     func fileListSortDidChange(_ order: ExplorerCore.SortOrder)
 }
 
-/// 파일 목록. 자세히 보기는 NSTableView(V1), 나머지 보기는 NSCollectionView(V3).
+/// File list. Details view is an NSTableView (V1); the other views are an NSCollectionView (V3).
 @MainActor
 final class FileListController: NSObject {
     weak var delegate: FileListDelegate?
@@ -24,24 +24,24 @@ final class FileListController: NSObject {
     let collectionView = FileCollectionView()
     private let tableScroll = OverlayScrollView()
     private let collectionScroll = OverlayScrollView()
-    /// 빈 폴더·오류 안내.
+    /// Empty folder and error notice.
     let messageLabel = UI.label("", color: Theme.secondaryText)
-    /// 안내 아래의 단추 (예: 전체 디스크 접근 권한 설정 열기).
+    /// Button under the notice (for example, opening Full Disk Access settings).
     private let messageButton = ThemedButton(title: "", symbol: nil, target: nil, action: nil)
     private var messageAction: (() -> Void)?
 
-    /// 목록이 보여 주는 항목. 표·아이콘 보기의 줄은 이것을 읽는다.
+    /// Items the list shows. Table and icon view rows read these.
     private var shown: [FileItem] = []
-    /// 화면을 멈춰 둔 동안 받은 항목. 화면은 이전 줄을 그대로 보이고, 이 항목은 멈춤을 풀 때 넣는다.
+    /// Items received while the view is frozen. The view keeps showing the old rows; these go in when the freeze ends.
     private var pending: (items: [FileItem], selecting: [URL])?
-    /// 지금 폴더의 항목. 화면을 멈춰 둔 동안에는 아직 보이지 않는 새 항목(대개 빈 목록)이다.
+    /// Items of the current folder. While the view is frozen these are the new items not shown yet (usually an empty list).
     var items: [FileItem] { pending?.items ?? shown }
     var mode: ViewMode = .details { didSet { if oldValue != mode { applyMode(from: oldValue) } } }
     var showExtensions = true
     var showsFolderColumn = false {
         didSet { tableView.tableColumns.first { $0.identifier == Column.folder }?.isHidden = !showsFolderColumn }
     }
-    /// 클라우드 드라이브 폴더에서만 보인다.
+    /// Shown only in cloud drive folders.
     var showsStatusColumn = false {
         didSet {
             guard showsStatusColumn != oldValue,
@@ -55,7 +55,7 @@ final class FileListController: NSObject {
             fitNameColumn()
         }
     }
-    /// 동기화 상태. FileItem 과 따로 두어 상태가 바뀌어도 정렬·선택을 건드리지 않고 셀만 다시 칠한다.
+    /// Sync statuses. Kept apart from FileItem so a status change repaints only cells, without touching sort or selection.
     private(set) var cloudStatuses: [URL: CloudStatus] = [:]
 
     private var activeRename: RenameEditor?
@@ -82,7 +82,7 @@ final class FileListController: NSObject {
         UI.pin(collectionScroll, to: containerView)
         containerView.addSubview(messageLabel)
         messageLabel.alignment = .center
-        // 빈 폴더 안내는 가운데 (DESIGN 4장).
+        // Empty folder notice is centered (DESIGN §4).
         NSLayoutConstraint.activate([
             messageLabel.centerXAnchor.constraint(equalTo: containerView.centerXAnchor),
             messageLabel.centerYAnchor.constraint(equalTo: containerView.centerYAnchor, constant: -20),
@@ -106,11 +106,11 @@ final class FileListController: NSObject {
         applyMode(from: mode)
     }
 
-    // MARK: 설정
+    // MARK: Setup
 
-    /// 줄 하이라이트가 목록 양옆에서 떨어지는 거리.
+    /// Inset of the row highlight from both sides of the list.
     static let rowInset: CGFloat = Theme.Space.s
-    /// 이름 열의 아이콘(과 머리글 글자)이 목록 왼쪽에서 떨어지는 거리. 하이라이트 안쪽으로 8.
+    /// Inset of the name column icon (and header text) from the list's left edge. 8 inside the highlight.
     static let nameInset: CGFloat = rowInset + Theme.Space.s
 
     private func setUpTable() {
@@ -132,30 +132,30 @@ final class FileListController: NSObject {
         tableView.delegate = self
         tableView.target = self
         tableView.doubleAction = #selector(tableDoubleClicked(_:))
-        tableView.setAccessibilityLabel(L("파일 목록"))
+        tableView.setAccessibilityLabel(L("File list"))
 
-        addColumn(Column.name, L("이름"), width: 320, sortKey: .name)
-        addColumn(Column.status, L("상태"), width: Self.statusWidth, sortKey: nil)
+        addColumn(Column.name, L("Name"), width: 320, sortKey: .name)
+        addColumn(Column.status, L("Status"), width: Self.statusWidth, sortKey: nil)
         if let status = tableView.tableColumns.last {
-            // 기호 하나(공유면 둘)만 들어가는 좁은 고정 폭. 머리글에 정렬 표시 자리를 두지 않는다.
+            // Narrow fixed width for a single symbol (two when shared). No room for a sort indicator in the header.
             status.minWidth = Self.statusWidth
             status.maxWidth = Self.statusWidth
             status.resizingMask = []
             (status.headerCell as? ThemedHeaderCell)?.reservesSortIndicator = false
         }
-        addColumn(Column.date, L("수정한 날짜"), width: 160, sortKey: .dateModified)
-        addColumn(Column.type, L("유형"), width: 150, sortKey: .type)
-        addColumn(Column.size, L("크기"), width: 100, sortKey: .size)
-        addColumn(Column.folder, L("폴더"), width: 300, sortKey: nil)
+        addColumn(Column.date, L("Date modified"), width: 160, sortKey: .dateModified)
+        addColumn(Column.type, L("Type"), width: 150, sortKey: .type)
+        addColumn(Column.size, L("Size"), width: 100, sortKey: .size)
+        addColumn(Column.folder, L("Folder"), width: 300, sortKey: nil)
         // By identifier: a restored layout can put any column last.
         for hidden in [Column.folder, Column.status] {
             tableView.tableColumns.first { $0.identifier == hidden }?.isHidden = true
         }
         tableView.autosaveName = "ExplorerDetailsColumns"
         tableView.autosaveTableColumns = true
-        // 예전에 76 으로 저장된 폭을 되돌린다.
+        // Reset widths saved as 76 in the past.
         tableView.tableColumns.first { $0.identifier == Column.status }?.width = Self.statusWidth
-        // 저장된 배치가 숨김 상태까지 되살린다. 상태·폴더 열은 위치에 따라 켜므로 처음에는 다시 숨긴다.
+        // The saved layout restores hidden state too. Status and folder columns depend on the location, so hide them again at first.
         for hidden in [Column.folder, Column.status] {
             tableView.tableColumns.first { $0.identifier == hidden }?.isHidden = true
         }
@@ -171,7 +171,7 @@ final class FileListController: NSObject {
         tableScroll.backgroundColor = Theme.contentBackground
         tableScroll.borderType = .noBorder
 
-        // 이름 열이 남는 폭을 차지한다 (DESIGN 6장).
+        // The name column takes the remaining width (DESIGN §6).
         tableScroll.contentView.postsFrameChangedNotifications = true
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(clipFrameChanged(_:)), name: NSView.frameDidChangeNotification,
@@ -182,7 +182,7 @@ final class FileListController: NSObject {
 
     private var isFittingNameColumn = false
 
-    /// 이름 열 폭 = 보이는 폭 - 다른 열 폭. 이름 열을 직접 넓히면 그대로 두고 가로 스크롤한다.
+    /// Name column width = visible width - other column widths. If the user widens the name column, keep it and scroll horizontally.
     static let statusWidth: CGFloat = 58
 
     private func fitNameColumn() {
@@ -190,8 +190,8 @@ final class FileListController: NSObject {
         else { return }
         let others = tableView.tableColumns.filter { !$0.isHidden && $0 !== name }.reduce(0) { $0 + $1.width }
         var width = max(200, (tableScroll.contentView.bounds.width - others).rounded(.down))
-        // 상태 열이 있으면 이름 열을 가장 긴 이름에 맞춰 줄여 상태 기호가 이름 가까이 오게 한다.
-        // 남는 폭은 Windows 탐색기처럼 오른쪽 빈 곳으로 둔다.
+        // With a status column, shrink the name column to the longest name so the status symbol sits near the name.
+        // Leftover width goes to empty space on the right, as in Windows Explorer.
         if showsStatusColumn { width = min(width, max(240, nameContentWidth)) }
         guard abs(name.width - width) >= 1 else { return }
         isFittingNameColumn = true
@@ -199,7 +199,7 @@ final class FileListController: NSObject {
         isFittingNameColumn = false
     }
 
-    /// 이름 열에 보이는 내용의 폭: 앞 여백 12, 아이콘 16, 간격 8, 이름, 뒤 여백 20. 항목이 많으면 앞쪽 2000개만 잰다.
+    /// Width of the name column content: 12 leading, 16 icon, 8 gap, the name, 20 trailing. With many items only the first 2000 are measured.
     private var nameContentWidth: CGFloat {
         let font = NSFont.systemFont(ofSize: Theme.Font.body)
         let widest = shown.prefix(2000).reduce(CGFloat(0)) { widest, item in
@@ -221,7 +221,7 @@ final class FileListController: NSObject {
         column.width = width
         column.minWidth = 50
         let header = ThemedHeaderCell(textCell: title)
-        // 이름 열 머리글은 아래 줄의 아이콘과 왼쪽을 맞춘다.
+        // The name column header lines up on the left with the icons in the rows below.
         if id == Column.name { header.titleInset = Self.nameInset }
         column.headerCell = header
         if let sortKey {
@@ -244,7 +244,7 @@ final class FileListController: NSObject {
         collectionView.registerForDraggedTypes([.fileURL])
         collectionView.setDraggingSourceOperationMask(.every, forLocal: true)
         collectionView.setDraggingSourceOperationMask([.copy, .move, .generic, .link], forLocal: false)
-        collectionView.setAccessibilityLabel(L("파일 목록"))
+        collectionView.setAccessibilityLabel(L("File list"))
 
         collectionScroll.documentView = collectionView
         collectionScroll.hasVerticalScroller = true
@@ -253,7 +253,7 @@ final class FileListController: NSObject {
         collectionScroll.borderType = .noBorder
     }
 
-    /// 보기를 바꾼다. 선택은 바꾸기 전 보기(previous)에서 읽어 새 보기로 옮긴다 (M4).
+    /// Switches the view mode. The selection is read from the previous view and carried to the new one (M4).
     private func applyMode(from previous: ViewMode) {
         let selection = selectedIndexes(in: previous).filter { $0 < shown.count }.map { shown[$0].url }
         let hadFocus = containerView.window.map { isFocused(in: $0) } ?? false
@@ -267,7 +267,7 @@ final class FileListController: NSObject {
             layout.sectionInset = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
             layout.invalidateLayout()
         }
-        // 숨은 보기는 setItems 에서 다시 그리지 않으므로 여기서 채운다. 이전 보기의 선택은 비운다.
+        // setItems does not redraw hidden views, so fill it here. Clear the previous view's selection.
         suppressSelectionCallback = true
         if mode == .details {
             tableView.reloadData()
@@ -286,13 +286,13 @@ final class FileListController: NSObject {
         return responder === tableView || responder === collectionView
     }
 
-    // MARK: 항목
+    // MARK: Items
 
-    /// 다른 폴더로 옮길 때 지금 줄을 그대로 둔 채 화면을 멈춘다. 그 사이 항목을 비우고 새 폴더를 읽어도
-    /// 빈 목록이 그려지지 않는다. 멈춘 동안 items·선택 항목은 새 폴더 기준(대개 빈 목록)이라 명령이 이전 폴더
-    /// 항목에 가지 않고, 덮개가 누르기와 끌기를 받아 이전 줄에 손댈 수 없게 한다.
-    /// 화면을 그림으로 떠 두지 않으므로 이동할 때마다 창 크기만 한 비트맵을 만들지 않는다. 그런 비트맵은
-    /// 놓아도 메모리 할당기와 Core Animation 이 그 자리를 붙잡고 있어 이동을 거듭하면 사용량이 크게 불어났다.
+    /// When moving to another folder, freeze the view with the current rows in place. Clearing the items and reading the new folder meanwhile
+    /// never draws an empty list. While frozen, items and the selection follow the new folder (usually empty), so commands never reach
+    /// the old folder's items, and a cover takes clicks and drags so the old rows cannot be touched.
+    /// The view is not captured as an image, so no window-sized bitmap is made on each move. Even after release, the allocator
+    /// and Core Animation held on to such bitmaps, and memory grew a lot over repeated moves.
     private var inputBlocker: ListInputBlocker?
 
     func freezeDisplay() {
@@ -303,7 +303,7 @@ final class FileListController: NSObject {
         inputBlocker = blocker
     }
 
-    /// 멈춤을 풀고 그동안 받은 항목을 넣는다. 새 목록을 넣는 같은 차례에 부르면 그 사이 모습이 그려지지 않는다.
+    /// Ends the freeze and puts in the items received meanwhile. Called in the same pass that puts the new list in, so nothing in between is drawn.
     func thawDisplay() {
         guard let blocker = inputBlocker else { return }
         blocker.removeFromSuperview()
@@ -328,7 +328,7 @@ final class FileListController: NSObject {
     private func show(_ newItems: [FileItem], selecting urls: [URL]) {
         shown = newItems
         suppressSelectionCallback = true
-        // 보이는 보기만 다시 그린다. 숨은 보기는 보기를 바꿀 때 채우고 선택도 그때 옮긴다 (M8).
+        // Redraw only the visible view. Hidden views are filled, and their selection carried over, when the view mode changes (M8).
         if mode == .details { tableView.reloadData() } else { collectionView.reloadData() }
         if showsStatusColumn { fitNameColumn() }
         suppressSelectionCallback = false
@@ -342,7 +342,7 @@ final class FileListController: NSObject {
         messageAction = nil
     }
 
-    /// 안내와 함께 단추 하나를 보인다.
+    /// Shows a notice with one button.
     func showMessage(_ text: String, action title: String, _ handler: @escaping () -> Void) {
         showMessage(text)
         messageButton.title = title
@@ -385,7 +385,7 @@ final class FileListController: NSObject {
     }
 
     func select(indexes: IndexSet, scroll: Bool = true, notify: Bool = true) {
-        // 선택은 보이는 보기에만 둔다. 보기를 바꿀 때 applyMode 가 옮긴다.
+        // Selection lives only in the visible view. applyMode carries it over when the view mode changes.
         suppressSelectionCallback = true
         if mode == .details {
             tableView.selectRowIndexes(indexes, byExtendingSelection: false)
@@ -418,7 +418,7 @@ final class FileListController: NSObject {
         suppressSortCallback = false
     }
 
-    /// 잘라내기·숨김 상태에 따른 흐림(V8)만 다시 칠한다. 선택은 그대로 둔다.
+    /// Repaints only the dimming for cut and hidden state (V8). The selection stays.
     func refreshItemAppearance() {
         tableView.enumerateAvailableRowViews { rowView, row in
             guard row < self.shown.count else { return }
@@ -432,9 +432,9 @@ final class FileListController: NSObject {
         }
     }
 
-    // MARK: 스크롤 위치
+    // MARK: Scroll position
 
-    /// 보이는 보기의 스크롤 위치. 풀어 놓은 탭을 되살릴 때 쓴다.
+    /// Scroll position of the visible view. Used to restore a released tab.
     var scrollOrigin: NSPoint {
         (mode == .details ? tableScroll : collectionScroll).contentView.bounds.origin
     }
@@ -446,9 +446,9 @@ final class FileListController: NSObject {
         scroll.reflectScrolledClipView(scroll.contentView)
     }
 
-    // MARK: 클라우드 동기화 상태
+    // MARK: Cloud sync status
 
-    /// 보이는 항목을 앞에 둔 URL. 큰 폴더에서 화면에 있는 상태부터 채운다.
+    /// URLs with visible items first, so big folders fill in on-screen statuses first.
     var urlsVisibleFirst: [URL] {
         let visible: [Int]
         if mode == .details {
@@ -468,7 +468,7 @@ final class FileListController: NSObject {
         refreshCloudStatusCells(nil)
     }
 
-    /// 목록에서 사라진 항목의 상태를 버린다. 남은 항목은 새 값이 올 때까지 이전 아이콘을 유지한다(깜박임 방지).
+    /// Drops the statuses of items gone from the list. Remaining items keep their old icon until a new value arrives (no flicker).
     func retainCloudStatuses(for urls: Set<URL>) {
         cloudStatuses = cloudStatuses.filter { urls.contains($0.key) }
     }
@@ -482,7 +482,7 @@ final class FileListController: NSObject {
         if !changed.isEmpty { refreshCloudStatusCells(changed) }
     }
 
-    /// 보이는 셀만 고친다. 선택과 스크롤은 그대로다. urls 가 nil 이면 보이는 셀 모두.
+    /// Updates only visible cells. Selection and scrolling stay. With urls nil, every visible cell.
     private func refreshCloudStatusCells(_ urls: Set<URL>?) {
         if let column = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.status }) {
             tableView.enumerateAvailableRowViews { rowView, row in
@@ -497,7 +497,7 @@ final class FileListController: NSObject {
         }
     }
 
-    // MARK: 이름 바꾸기 (F3)
+    // MARK: Rename (F3)
 
     func beginRename(_ url: URL) {
         guard let index = index(of: url) else { return }
@@ -528,7 +528,7 @@ final class FileListController: NSObject {
         activeRename = nil
     }
 
-    // MARK: 입력 (FileTableView, FileCollectionView 에서 부른다)
+    // MARK: Input (called from FileTableView and FileCollectionView)
 
     func handleKey(_ event: NSEvent) -> Bool {
         delegate?.fileListHandleKey(event) ?? false
@@ -555,7 +555,7 @@ final class FileListController: NSObject {
         }
     }
 
-    /// V9 아이콘 보기의 타이핑 이동. 표시 이름이 입력으로 시작하는 첫 항목을 고른다.
+    /// V9 type-to-select in icon views. Selects the first item whose display name starts with the typed text.
     func typeSelect(_ prefix: String) -> Bool {
         guard let index = items.firstIndex(where: { displayName($0).lowercased().hasPrefix(prefix.lowercased()) })
         else { return false }
@@ -574,7 +574,7 @@ final class FileListController: NSObject {
     }
 }
 
-// MARK: - 자세히 보기
+// MARK: - Details view
 
 extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
     func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
@@ -641,13 +641,13 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
             ])
             leading = image.trailingAnchor
         } else {
-            // 날짜·유형·크기·폴더는 secondaryText (DESIGN 4장).
+            // Date, type, size and folder use secondaryText (DESIGN §4).
             text.font = .systemFont(ofSize: Theme.Font.secondary)
             text.textColor = Theme.secondaryText
         }
         if id == Column.size {
             text.alignment = .right
-            // 숫자 폭을 같게 해 오른쪽 정렬한 크기의 자릿수가 줄을 맞춘다.
+            // Equal-width digits keep the right-aligned sizes lined up.
             text.font = .monospacedDigitSystemFont(ofSize: Theme.Font.secondary, weight: .regular)
         }
         NSLayoutConstraint.activate([
@@ -675,14 +675,14 @@ extension FileListController: NSTableViewDataSource, NSTableViewDelegate {
         delegate?.fileListSortDidChange(ExplorerCore.SortOrder(key: key, ascending: descriptor.ascending))
     }
 
-    /// V9 타이핑 이동은 NSTableView 기본 기능에 표시 이름을 넘긴다.
+    /// V9 type-to-select hands display names to NSTableView's built-in feature.
     func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
         guard tableColumn?.identifier == Column.name, row < shown.count else { return nil }
         return displayName(shown[row])
     }
 }
 
-// MARK: - 아이콘 보기
+// MARK: - Icon views
 
 extension FileListController: NSCollectionViewDataSource, NSCollectionViewDelegate {
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
@@ -709,7 +709,7 @@ extension FileListController: NSCollectionViewDataSource, NSCollectionViewDelega
     }
 }
 
-/// 폴더를 옮기는 동안 이전 줄 위에 덮는 투명한 막. 마우스를 모두 받아 아래 목록에 닿지 않게 한다.
+/// Clear cover over the old rows while moving between folders. Takes every mouse event so none reaches the list below.
 @MainActor
 final class ListInputBlocker: NSView {
     override init(frame frameRect: NSRect) {

@@ -1,12 +1,12 @@
 import AppKit
 import ExplorerCore
 
-/// 클라우드 동기화 상태의 Windows 탐색기식 표시: 아이콘, 색, 설명.
+/// Windows Explorer-style display of cloud sync status: icon, color and description.
 @MainActor
 enum CloudStatusStyle {
     static let green = Theme.dynamic(light: Theme.hex(0x107C10), dark: Theme.hex(0x6CCB5F))
 
-    /// 목록 열의 기호. 동기화 제외는 Windows 처럼 아무것도 그리지 않는다.
+    /// Symbol for the list column. Items excluded from sync draw nothing, as in Windows.
     static func symbol(for state: CloudSyncState) -> (name: String, color: NSColor)? {
         switch state {
         case .onlineOnly, .partiallyOnline: return ("icloud", Theme.accent)
@@ -17,7 +17,7 @@ enum CloudStatusStyle {
         }
     }
 
-    /// 아이콘 보기 배지. 아이콘 위에서도 보이도록 채운 기호를 쓴다.
+    /// Icon view badge. Uses filled symbols so they read on top of icons.
     static func badgeSymbol(for state: CloudSyncState) -> (name: String, color: NSColor)? {
         switch state {
         case .onlineOnly, .partiallyOnline: return ("icloud.circle.fill", Theme.accent)
@@ -31,18 +31,18 @@ enum CloudStatusStyle {
     static func description(_ status: CloudStatus) -> String {
         let text: String
         switch status.state {
-        case .onlineOnly: text = L("온라인에서만 사용 가능")
-        case .partiallyOnline: text = L("일부 항목은 온라인에서만 사용 가능")
-        case .local: text = L("이 Mac에서 사용 가능")
-        case .syncing: text = L("동기화 중")
-        case .error: text = L("동기화 오류")
-        case .excluded: text = L("동기화에서 제외됨")
+        case .onlineOnly: text = L("Available when online")
+        case .partiallyOnline: text = L("Some items available only when online")
+        case .local: text = L("Available on this Mac")
+        case .syncing: text = L("Syncing")
+        case .error: text = L("Sync error")
+        case .excluded: text = L("Excluded from sync")
         }
-        return status.isShared ? text + " · " + L("공유됨") : text
+        return status.isShared ? text + " · " + L("Shared") : text
     }
 }
 
-/// 자세히 보기의 "상태" 열 셀: 상태 기호와, 공유 항목이면 사람 기호.
+/// "Status" column cell in details view: the status symbol, plus a person symbol for shared items.
 final class CloudStatusCellView: NSTableCellView {
     private let stateImage = NSImageView()
     private let sharedImage = NSImageView()
@@ -62,7 +62,7 @@ final class CloudStatusCellView: NSTableCellView {
                 image.heightAnchor.constraint(equalToConstant: 16),
             ])
         }
-        sharedImage.image = Theme.symbol("person.2", L("공유됨"), size: 11)
+        sharedImage.image = Theme.symbol("person.2", L("Shared"), size: 11)
         sharedImage.contentTintColor = Theme.secondaryText
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),

@@ -2,12 +2,12 @@ import Foundation
 import Darwin
 
 public struct OperationProgressSnapshot: Sendable, Equatable {
-    /// 사전 집계한 파일 수. 디렉터리는 제외하고 심볼릭 링크는 한 항목으로 센다.
+    /// File count counted up front. Directories are not counted; a symbolic link counts as one item.
     public var totalItems: Int
-    /// 처리가 끝난 파일 수. 건너뛴 파일도 포함한다.
+    /// Files finished, including skipped files.
     public var completedItems: Int
     public var totalBytes: Int64
-    /// 처리한 논리 바이트 수. 이름 변경 이동과 건너뛴 파일도 포함한다.
+    /// Logical bytes processed, including rename moves and skipped files.
     public var completedBytes: Int64
     public var currentName: String
 
@@ -21,10 +21,10 @@ public struct OperationProgressSnapshot: Sendable, Equatable {
     }
 }
 
-/// 한 배치에 하나씩 사용한다. cancel/isCancelled 는 어느 스레드에서든 사용할 수 있다.
-/// onUpdate 는 작업을 실행하는 스레드(백그라운드일 수 있음)에서 동기 호출된다.
-/// UI 갱신은 메인 스레드로 전달해야 한다. 중간 알림은 0.1초 간격으로 합치며,
-/// 시작·첫 바이트·성공 완료 알림은 즉시 전달한다. 취소/실패 롤백은 진행률을 되감지 않는다.
+/// Use one per batch. cancel and isCancelled can be used from any thread.
+/// onUpdate is called synchronously on the thread running the operation (possibly a background thread).
+/// UI updates must be sent to the main thread. Intermediate updates are coalesced at 0.1 s intervals;
+/// start, first byte and successful completion are delivered at once. Rollback after cancel or failure does not rewind progress.
 public final class OperationProgress: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false

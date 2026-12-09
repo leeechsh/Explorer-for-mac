@@ -1,9 +1,9 @@
 import AppKit
 import ExplorerCore
 
-/// NSPasteboard 와 FileClipboard 를 잇는다 (F2, F12).
-/// 복사·잘라내기 모두 파일 URL 을 대지에 써서 Finder 와 주고받을 수 있다.
-/// 잘라내기 여부는 대지에 표시할 수 없으므로 changeCount 로 판단한다.
+/// Connects NSPasteboard and FileClipboard (F2, F12).
+/// Both copy and cut write file URLs to the pasteboard, so they exchange with Finder.
+/// The pasteboard cannot mark a cut, so changeCount decides.
 @MainActor
 enum ClipboardBridge {
     private static var pasteboard: NSPasteboard { .general }
@@ -20,7 +20,7 @@ enum ClipboardBridge {
         state.post(AppState.clipboardChanged)
     }
 
-    /// 붙여넣을 URL 과 동작, 읽은 시점의 대지 changeCount. 다른 앱이 대지를 바꿨으면 잘라내기 상태를 버리고 복사로 본다.
+    /// URLs and action to paste, and the pasteboard changeCount when read. If another app changed the pasteboard, the cut is dropped and treated as a copy.
     static func readForPaste() -> (urls: [URL], mode: FileClipboard.Mode, changeCount: Int)? {
         let pb = pasteboard
         guard let urls = pb.readObjects(forClasses: [NSURL.self], options: fileOptions) as? [URL],
@@ -37,8 +37,8 @@ enum ClipboardBridge {
         pasteboard.canReadObject(forClasses: [NSURL.self], options: fileOptions)
     }
 
-    /// 잘라내기 후 붙여넣기가 끝나면 Windows 처럼 대지를 비운다.
-    /// 작업 중에 대지에 새 내용을 복사했으면(changeCount 가 다르면) 그 내용은 그대로 둔다.
+    /// After pasting a cut, clear the pasteboard like Windows.
+    /// If something new was copied during the operation (changeCount differs), leave it.
     static func finishCutPaste(changeCount: Int) {
         guard pasteboard.changeCount == changeCount else { return }
         pasteboard.clearContents()
@@ -52,7 +52,7 @@ enum ClipboardBridge {
         state.post(AppState.clipboardChanged)
     }
 
-    /// 다른 앱이 대지를 덮어썼으면 흐리게 표시(V8)를 푼다.
+    /// If another app overwrote the pasteboard, undo the dimming (V8).
     static func syncWithPasteboard() {
         let state = AppState.shared
         if state.clipboard.mode == .cut, pasteboard.changeCount != state.clipboardChangeCount {
@@ -60,7 +60,7 @@ enum ClipboardBridge {
         }
     }
 
-    /// F12 경로로 복사. 여러 개면 줄마다 하나.
+    /// F12 copy as path. One per line for several items.
     static func copyPaths(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         let pb = pasteboard
@@ -70,7 +70,7 @@ enum ClipboardBridge {
     }
 }
 
-/// 잘라낸 항목처럼 대지 상태에 따라 흐리게 보일지 정한다.
+/// Decides whether an item shows dimmed like a cut item, based on the pasteboard state.
 @MainActor
 func itemAlpha(_ item: FileItem) -> CGFloat {
     if AppState.shared.clipboard.isCut(item.url) { return 0.45 }

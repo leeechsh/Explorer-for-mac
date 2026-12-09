@@ -1,6 +1,6 @@
 import Foundation
 
-/// 뒤로/앞으로 기록. 브라우저와 같은 규칙: 새 위치 방문 시 앞으로 기록은 버린다.
+/// Back and forward history. Same rule as browsers: visiting a new location drops the forward history.
 public struct NavigationHistory: Sendable {
     public private(set) var current: URL
     public private(set) var backStack: [URL] = []
@@ -8,7 +8,7 @@ public struct NavigationHistory: Sendable {
     public init(start: URL) { current = start }
     public var canGoBack: Bool { !backStack.isEmpty }
     public var canGoForward: Bool { !forwardStack.isEmpty }
-    /// 같은 위치 재방문은 기록하지 않는다.
+    /// Revisiting the same location is not recorded.
     public mutating func visit(_ url: URL) {
         guard url.standardizedFileURL.path != current.standardizedFileURL.path else { return }
         backStack.append(current)
@@ -36,9 +36,9 @@ public struct Breadcrumb: Hashable, Sendable {
 }
 
 public enum AddressResolver {
-    /// 주소 표시줄 입력을 폴더/파일 URL 로 바꾼다. 존재하지 않으면 nil.
-    /// 지원: 절대경로, ~ / ~/x, $HOME, %USERPROFILE%, file:// URL, 역슬래시(\\ → /),
-    /// 따옴표 제거, 상대경로(base 기준), "바탕 화면/Desktop/다운로드/Downloads/문서/Documents" 같은 별칭.
+    /// Turns address bar input into a folder or file URL, or nil if it does not exist.
+    /// Supports absolute paths, ~ and ~/x, $HOME, %USERPROFILE%, file:// URLs, backslashes (\\ → /),
+    /// stripped quotes, relative paths (from base), and aliases such as Desktop, Downloads and Documents (Korean names too).
     public static func resolve(_ input: String, relativeTo base: URL) -> URL? {
         var path = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if path.count >= 2, let first = path.first, first == "\"" || first == "'", path.last == first {
@@ -72,14 +72,14 @@ public enum AddressResolver {
         return FileManager.default.fileExists(atPath: result.path) ? result : nil
     }
 
-    /// 상위 폴더. 루트("/")면 nil.
+    /// Parent folder. nil at the root ("/").
     public static func parent(of url: URL) -> URL? {
         let normalized = url.standardizedFileURL
         return normalized.path == "/" ? nil : normalized.deletingLastPathComponent()
     }
 
-    /// 주소 표시줄 경로 버튼. 홈 폴더 아래는 [홈, ...], 그 밖은 [Macintosh HD(/), ...].
-    /// /Volumes/X 아래는 [X, ...].
+    /// Path buttons in the address bar. Under the home folder [Home, ...], elsewhere [Macintosh HD(/), ...].
+    /// Under /Volumes/X, [X, ...].
     public static func breadcrumbs(for url: URL) -> [Breadcrumb] {
         let path = url.standardizedFileURL.pathComponents
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
@@ -89,7 +89,7 @@ public enum AddressResolver {
         var remaining: ArraySlice<String>
         if path.starts(with: homeParts) {
             root = home
-            result = [Breadcrumb(title: CL("홈"), url: root)]
+            result = [Breadcrumb(title: CL("Home"), url: root)]
             remaining = path.dropFirst(homeParts.count)
         } else if path.count >= 3 && path[1] == "Volumes" {
             root = URL(fileURLWithPath: "/Volumes").appendingPathComponent(path[2], isDirectory: true)
@@ -107,6 +107,6 @@ public enum AddressResolver {
         return result
     }
 
-    /// 주소 표시줄 편집 모드에 보여줄 문자열 (전체 POSIX 경로).
+    /// Text shown while editing the address bar (the full POSIX path).
     public static func displayPath(for url: URL) -> String { url.standardizedFileURL.path }
 }

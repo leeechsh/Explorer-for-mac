@@ -1,24 +1,24 @@
 import AppKit
 
-/// 앱 전체의 색과 크기. 모든 화면은 여기 토큰만 쓴다.
-/// 색은 라이트/다크 동적 NSColor 라 외형이 바뀌면 저절로 바뀐다. CGColor 로 쓸 때만 다시 칠해야 한다.
+/// Colors and sizes for the whole app. Every view uses only these tokens.
+/// Colors are dynamic light/dark NSColors, so they change with the appearance. Only CGColor uses need repainting.
 @MainActor
 enum Theme {
-    // MARK: 색
+    // MARK: Colors
 
     static let accent = dynamic(light: hex(0x005FB8), dark: hex(0x60CDFF))
-    /// 표면(Surface) 체계. 바깥 틀에서 안쪽 내용으로 갈수록 한 단계씩 밝아진다(다크에서는 내용이 가장 깊다).
-    /// chrome(탭 줄, 제목 표시줄) → sidebar(탐색 창) → toolbar(활성 탭, 주소 줄, 명령 모음) → content(파일 목록).
-    /// 이웃한 두 표면의 밝기 차이는 2~4% 로 둬 경계선 없이도 층이 보이게 한다.
+    /// Surface system. Each step from the outer frame to the inner content is one shade lighter (in dark mode the content is deepest).
+    /// chrome (tab strip, title bar) → sidebar (navigation pane) → toolbar (active tab, address row, command bar) → content (file list).
+    /// Neighboring surfaces differ by 2–4% in brightness, so the layers show without borders.
     @MainActor
     enum Surface {
         static let chrome = dynamic(light: hex(0xE9EAEC), dark: hex(0x1A1A1C))
         static let sidebar = dynamic(light: hex(0xF1F2F4), dark: hex(0x222224))
         static let toolbar = dynamic(light: hex(0xF8F8FA), dark: hex(0x2A2A2C))
         static let content = dynamic(light: hex(0xFFFFFF), dark: hex(0x1D1D1F))
-        /// 주소 상자, 검색 상자. 라이트는 내용과 같은 흰색, 다크는 도구 영역보다 한 단계 깊다.
+        /// Address and search fields. White like the content in light mode, one step deeper than the toolbar in dark mode.
         static let field = dynamic(light: hex(0xFFFFFF), dark: hex(0x1F1F21))
-        /// 대화상자 안의 카드, 진행 창처럼 내용 위에 뜬 면.
+        /// Surfaces floating above content, such as cards in dialogs and the progress window.
         static let raised = dynamic(light: hex(0xF8F8FA), dark: hex(0x2C2C2E))
     }
 
@@ -26,33 +26,33 @@ enum Theme {
     static let toolbarBackground = Surface.toolbar
     static let tabStripBackground = Surface.chrome
     static let contentBackground = Surface.content
-    /// 입력 상자 테두리. 평소, 마우스를 올렸을 때, 입력 중(accent) 세 단계 (DESIGN 2장).
+    /// Input field borders in three states: normal, hovered, and editing (accent) (DESIGN §2).
     static let fieldBorder = dynamic(light: NSColor(white: 0, alpha: 0.10), dark: NSColor(white: 1, alpha: 0.09))
     static let fieldBorderHover = dynamic(light: NSColor(white: 0, alpha: 0.18), dark: NSColor(white: 1, alpha: 0.16))
     static let hoverFill = dynamic(light: NSColor(white: 0, alpha: 0.04), dark: NSColor(white: 1, alpha: 0.06))
-    /// 누르고 있는 버튼. hoverFill 보다 한 단계 진하다.
+    /// A button being pressed. One step darker than hoverFill.
     static let pressedFill = dynamic(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.10))
     static let selectionFill = dynamic(light: hex(0xCCE4F7), dark: hex(0x0F3A5A))
-    /// 선택한 행 위에 마우스를 올렸을 때.
+    /// Mouse over a selected row.
     static let selectionHoverFill = dynamic(light: hex(0xBBDBF4), dark: hex(0x134669))
-    /// 창이 비활성일 때의 선택.
+    /// Selection while the window is inactive.
     static let inactiveSelectionFill = dynamic(light: hex(0xE5E5E5), dark: hex(0x3A3A3A))
     static let primaryText = dynamic(light: hex(0x1A1A1A), dark: hex(0xF3F3F3))
     static let secondaryText = dynamic(light: hex(0x5D5D5D), dark: hex(0xA0A0A0))
     static let divider = dynamic(light: NSColor(white: 0, alpha: 0.08), dark: NSColor(white: 1, alpha: 0.08))
-    /// 비활성 명령 아이콘·글자의 불투명도. 0.3 은 바탕에 묻혀 모양을 알아보기 어려웠다.
+    /// Opacity of disabled command icons and text. At 0.3 they sank into the background and were hard to make out.
     static let disabledAlpha: CGFloat = 0.42
     static let fieldBackground = Surface.field
     static let folderBody = hex(0xFFC83D)
     static let folderTab = hex(0xE8A82A)
     static let driveCritical = hex(0xC42B1C)
 
-    /// 사용률 90% 이상이면 빨간색 (Windows 와 같다).
+    /// Red at 90% used or more (as in Windows).
     static func driveBar(usedFraction: Double) -> NSColor {
         usedFraction >= 0.9 ? driveCritical : accent
     }
 
-    // MARK: 크기
+    // MARK: Sizes
 
     enum Radius {
         static let control: CGFloat = 6
@@ -66,7 +66,7 @@ enum Theme {
         static let status: CGFloat = 11
     }
 
-    /// 4·8·12·16 간격 체계 (DESIGN 6장).
+    /// 4, 8, 12, 16 spacing scale (DESIGN §6).
     enum Space {
         static let xs: CGFloat = 4
         static let s: CGFloat = 8
@@ -84,7 +84,7 @@ enum Theme {
         static let navIndent: CGFloat = 16
     }
 
-    // MARK: 도우미
+    // MARK: Helpers
 
     static func hex(_ value: UInt32) -> NSColor {
         NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255, green: CGFloat((value >> 8) & 0xFF) / 255,
@@ -101,22 +101,22 @@ enum Theme {
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
     }
 
-    /// 동적 색을 이 외형으로 풀어 CGColor 로 바꾼다. 레이어 색에 쓴다.
+    /// Resolves a dynamic color for this appearance into a CGColor. Used for layer colors.
     static func cg(_ color: NSColor, in view: NSView) -> CGColor {
         var result = color.cgColor
         view.effectiveAppearance.performAsCurrentDrawingAppearance { result = color.cgColor }
         return result
     }
 
-    /// 명령 모음 아이콘: 계층형 기호에 강조색을 은은하게 섞는다.
+    /// Command bar icons: hierarchical symbols with a subtle touch of the accent color.
     static func commandSymbol(_ name: String, _ label: String? = nil, size: CGFloat = 15) -> NSImage {
         let tint = NSColor(name: nil) { appearance in
             let base = isDark(appearance) ? hex(0xE6E6E6) : hex(0x2B2B2B)
             let accentColor = isDark(appearance) ? hex(0x60CDFF) : hex(0x005FB8)
             return base.blended(withFraction: 0.2, of: accentColor) ?? base
         }
-        // 가는 선의 단색 기호로 그려 글자 버튼(정렬·보기) 옆에서 튀지 않게 한다. 계층형은 보조 층이 옅어 비활성일 때
-        // 거의 사라지고, 층마다 칠하는 팔레트는 doc.on.clipboard 처럼 겹친 기호의 앞 층을 꽉 채워 무거워 보인다.
+        // Drawn as thin monochrome symbols so they don't stand out next to text buttons (sort, view). Hierarchical symbols have faint secondary layers that
+        // nearly vanish when disabled, and palette coloring fills the front layer of stacked symbols such as doc.on.clipboard and looks heavy.
         let config = NSImage.SymbolConfiguration(pointSize: size, weight: .light)
             .applying(.preferringMonochrome())
             .applying(NSImage.SymbolConfiguration(paletteColors: [tint]))
@@ -124,7 +124,7 @@ enum Theme {
         return image.withSymbolConfiguration(config) ?? image
     }
 
-    /// 단색 기호. 색은 그리는 쪽(contentTintColor)이 정한다.
+    /// Monochrome symbol. The drawing side sets the color (contentTintColor).
     static func symbol(_ name: String, _ label: String? = nil, size: CGFloat = 13,
                        weight: NSFont.Weight = .regular) -> NSImage {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: label) ?? NSImage()
@@ -132,11 +132,11 @@ enum Theme {
     }
 }
 
-// MARK: - 입력 상자 테두리
+// MARK: - Input field border
 
 @MainActor
 enum FieldStyle {
-    /// 주소 상자와 검색 상자가 함께 쓰는 바탕·테두리. 입력 중이면 accent 1.5pt.
+    /// Background and border shared by the address and search fields. 1.5 pt accent while editing.
     static func apply(to view: NSView, focused: Bool, hovered: Bool) {
         guard let layer = view.layer else { return }
         layer.cornerRadius = Theme.Radius.control
@@ -147,10 +147,10 @@ enum FieldStyle {
     }
 }
 
-// MARK: - 스크롤 막대
+// MARK: - Scroll bars
 
-/// 가는 overlay 스크롤 막대. 평소 6pt, 마우스를 올리면 9pt 로 굵어진다. 홈(track)은 그리지 않는다.
-/// 시스템 설정이 "항상 표시" 여도 내용 위에 겹쳐 떠서 자리를 차지하지 않는다.
+/// Thin overlay scroll bar. 6 pt normally, thickening to 9 pt on hover. The track is not drawn.
+/// Even with the system set to "Always", it floats over the content and takes no space.
 @MainActor
 final class ThinScroller: NSScroller {
     override class var isCompatibleWithOverlayScrollers: Bool { true }
@@ -185,7 +185,7 @@ final class ThinScroller: NSScroller {
     override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); isHovered = false }
 }
 
-/// 시스템 설정이 바뀌어도 overlay 를 유지하는 스크롤 보기.
+/// Scroll view that stays overlay even when the system setting changes.
 @MainActor
 final class OverlayScrollView: NSScrollView {
     override init(frame frameRect: NSRect) {
@@ -210,9 +210,9 @@ final class OverlayScrollView: NSScrollView {
     }
 }
 
-// MARK: - 재질
+// MARK: - Materials
 
-/// 탭 줄과 탐색 창의 Mica 느낌 바탕: 창 뒤 반투명 재질 위에 windowBackground 를 옅게 덮는다.
+/// Mica-like background for the tab strip and navigation pane: a light windowBackground wash over the translucent material behind the window.
 @MainActor
 final class MicaView: NSVisualEffectView {
     private let tint = NSView()
@@ -243,11 +243,11 @@ final class MicaView: NSVisualEffectView {
     }
 }
 
-/// 한 가지 색으로 칠하는 바탕. 색은 외형이 바뀌면 다시 칠한다.
+/// Background painted in a single color. Repainted when the appearance changes.
 @MainActor
 class FillView: NSView {
     var fillColor: NSColor { didSet { needsDisplay = true } }
-    /// 아래쪽에 구분선을 긋는다.
+    /// Draws a divider along the bottom.
     var bottomDivider = false { didSet { needsDisplay = true } }
     var topDivider = false { didSet { needsDisplay = true } }
 
@@ -270,23 +270,23 @@ class FillView: NSView {
     }
 }
 
-// MARK: - 버튼
+// MARK: - Buttons
 
-/// 테두리 없이 마우스를 올리면 hoverFill, 누르면 pressedFill 을 칠하는 버튼.
-/// circle 이면 원형(주소 줄 ← → ↑ ⟳), accent 면 옅은 강조 배경에 강조색 글자를 쓰는 버튼(새로 만들기)이다.
+/// Borderless button painting hoverFill on hover and pressedFill when pressed.
+/// circle makes it round (address row ← → ↑ ⟳); accent gives a pale accent background with accent text (New).
 @MainActor
 class ThemedButton: NSButton {
     enum Shape { case rounded, circle }
     var shape: Shape = .rounded { didSet { needsDisplay = true } }
     var isAccent = false { didSet { updateTint(); needsDisplay = true } }
-    /// 켜진 상태(보기 전환 등)면 선택 색을 칠한다.
+    /// Paints the selection color when on (view mode toggles and the like).
     var isToggled = false { didSet { needsDisplay = true } }
-    /// 글자 옆에 붙이는 아래 화살표(▾).
+    /// Down arrow (▾) shown next to the text.
     var showsMenuIndicator = false { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
     private var isHovered = false { didSet { needsDisplay = true } }
     var horizontalPadding: CGFloat = 8 { didSet { invalidateIntrinsicContentSize() } }
     var fixedSize: NSSize? { didSet { invalidateIntrinsicContentSize() } }
-    /// 폭은 내용에 맞추고 높이만 고정한다.
+    /// Width fits the content; only the height is fixed.
     var fixedHeight: CGFloat? { didSet { invalidateIntrinsicContentSize() } }
 
     convenience init(symbol: NSImage, tip: String, target: AnyObject?, action: Selector?) {
@@ -352,7 +352,7 @@ class ThemedButton: NSButton {
 
     override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
-        // 누른 채 밖으로 나가 놓았을 수 있다.
+        // The press may have been released outside the button.
         isHovered = bounds.contains(convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil))
     }
 
@@ -369,7 +369,7 @@ class ThemedButton: NSButton {
             path = NSBezierPath(roundedRect: rect, xRadius: Theme.Radius.control, yRadius: Theme.Radius.control)
         }
         if isAccent {
-            // 꽉 찬 파랑 대신 accent 12% 바탕 (DESIGN 6장). 마우스를 올리면 18%, 누르면 24%.
+            // A 12% accent background instead of solid blue (DESIGN §6). 18% on hover, 24% when pressed.
             let alpha: CGFloat = !isEnabled ? 0.06 : isHighlighted ? 0.24 : isHovered ? 0.18 : 0.12
             Theme.accent.withAlphaComponent(alpha).setFill()
             path.fill()
@@ -428,21 +428,21 @@ class ThemedButton: NSButton {
     }
 }
 
-/// 영역 사이 구분선 색을 토큰으로 칠하는 분할 보기.
+/// Split view that paints the dividers between areas with the token color.
 @MainActor
 final class ThemedSplitView: NSSplitView {
     override var dividerColor: NSColor { Theme.divider }
 }
 
-// MARK: - 선택 행
+// MARK: - Selected rows
 
-/// 둥근 사각 선택 하이라이트(반경 4)와 hover 를 칠하는 행 (DESIGN 1장 선택 표시).
-/// showsAccentBar 면 선택 항목 왼쪽에 짧은 세로 강조 막대를 둔다(탐색 창).
+/// Row that paints a rounded selection highlight (radius 4) and hover (DESIGN §1, selection).
+/// With showsAccentBar, a short vertical accent bar sits left of the selected item (navigation pane).
 @MainActor
 final class ThemedRowView: NSTableRowView {
     var showsAccentBar = false
     var horizontalInset: CGFloat = 4
-    /// 위쪽 여백. 이만큼은 하이라이트를 칠하지 않는다(탐색 창 섹션 머리글 위 간격).
+    /// Top inset left unhighlighted (the gap above navigation pane section headers).
     var topInset: CGFloat = 0
     var isHovered = false { didSet { if isHovered != oldValue { needsDisplay = true } } }
 

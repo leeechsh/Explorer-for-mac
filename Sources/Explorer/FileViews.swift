@@ -1,11 +1,11 @@
 import AppKit
 import ExplorerCore
 
-/// 자세히 보기 표. 키 입력, 우클릭, 가운데 클릭을 목록 컨트롤러로 넘긴다.
+/// Details view table. Passes key input, right clicks and middle clicks to the list controller.
 @MainActor
 final class FileTableView: NSTableView {
     weak var listController: FileListController?
-    /// 마우스를 올린 행. 없으면 -1.
+    /// Hovered row, or -1.
     private(set) var hoveredRow = -1
 
     override func updateTrackingAreas() {
@@ -25,7 +25,7 @@ final class FileTableView: NSTableView {
         setHoveredRow(-1)
     }
 
-    /// 스크롤하면 마우스 아래 행이 바뀐다.
+    /// Scrolling changes the row under the mouse.
     override func scrollWheel(with event: NSEvent) {
         super.scrollWheel(with: event)
         guard let window else { return }
@@ -50,7 +50,7 @@ final class FileTableView: NSTableView {
         return listController?.contextMenu(at: row >= 0 ? row : nil)
     }
 
-    /// N8 가운데 클릭으로 폴더를 새 탭에 연다.
+    /// N8 middle click opens a folder in a new tab.
     override func otherMouseDown(with event: NSEvent) {
         if event.buttonNumber == 2 {
             let row = self.row(at: convert(event.locationInWindow, from: nil))
@@ -61,7 +61,7 @@ final class FileTableView: NSTableView {
     }
 }
 
-/// 목록·아이콘 보기.
+/// List and icon views.
 @MainActor
 final class FileCollectionView: NSCollectionView {
     weak var listController: FileListController?
@@ -109,12 +109,12 @@ final class FileCollectionView: NSCollectionView {
     }
 }
 
-/// 아이콘 보기 칸 하나. 목록 보기에서는 작은 아이콘과 이름을 가로로 놓는다.
+/// One icon view cell. In list view, a small icon and the name sit side by side.
 @MainActor
 final class FileIconItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("FileIconItem")
     private var mode: ViewMode = .mediumIcons
-    /// 아이콘 왼쪽 아래의 동기화 상태 배지. 목록 보기(16pt 아이콘)에서는 쓰지 않는다.
+    /// Sync status badge at the icon's bottom left. Not used in list view (16 pt icons).
     private let badge = NSImageView()
 
     static func itemSize(for mode: ViewMode) -> NSSize {
@@ -191,7 +191,7 @@ final class FileIconItem: NSCollectionViewItem {
         view.needsLayout = true
     }
 
-    /// FileIconCellView.layout 에서 부른다.
+    /// Called from FileIconCellView.layout.
     func layoutSubviews(in bounds: NSRect) {
         guard let image = imageView, let text = textField else { return }
         let side = Self.iconSide(for: mode)
@@ -202,7 +202,7 @@ final class FileIconItem: NSCollectionViewItem {
             let top = bounds.height - side - 8
             image.frame = NSRect(x: (bounds.width - side) / 2, y: top, width: side, height: side)
             text.frame = NSRect(x: 6, y: 4, width: bounds.width - 12, height: max(top - 6, 17))
-            // 배지: 아이콘 왼쪽 아래. 바탕 원을 깔아 아이콘 위에서도 읽히게 한다.
+            // Badge: bottom left of the icon, on a background circle so it reads on top of the icon.
             let size: CGFloat = side >= 96 ? 22 : 16
             badge.frame = NSRect(x: image.frame.minX, y: image.frame.minY, width: size, height: size)
             badge.layer?.cornerRadius = size / 2
@@ -214,7 +214,7 @@ final class FileIconItem: NSCollectionViewItem {
     override var highlightState: NSCollectionViewItem.HighlightState { didSet { updateHighlight() } }
     var isHovered = false { didSet { if isHovered != oldValue { updateHighlight() } } }
 
-    /// 카드 hover 와 선택 하이라이트 (DESIGN 4장 아이콘 보기). 창이 비활성이면 선택은 회색.
+    /// Card hover and selection highlight (DESIGN §4, icon views). Selection is gray while the window is inactive.
     func updateHighlight() {
         let selected = isSelected || highlightState == .forSelection
         let color: NSColor?
@@ -265,12 +265,12 @@ final class FileIconCellView: NSView {
     @objc private func windowKeyChanged(_ note: Notification) { owner?.updateHighlight() }
 }
 
-/// F3 인라인 이름 바꾸기. 확장자를 뺀 부분만 선택하고 Enter 로 확정, Esc 로 취소한다.
+/// F3 inline rename. Selects only the part without the extension; Enter commits, Esc cancels.
 @MainActor
 final class RenameEditor: NSObject, NSTextFieldDelegate {
     private let field: NSTextField
     private let original: String
-    /// 확장자를 숨긴 상태(V5)면 확정할 때 다시 붙일 확장자.
+    /// Extension to add back on commit when extensions are hidden (V5).
     private let hiddenExtension: String
     private let selectLength: Int
     private var finished = false
@@ -336,17 +336,17 @@ final class RenameEditor: NSObject, NSTextFieldDelegate {
         guard commit, !text.isEmpty, text != original else { return }
         let newName = text + hiddenExtension
         let handler = onCommit
-        // 편집이 끝난 뒤 목록을 다시 읽도록 한 박자 늦춘다.
+        // Wait a beat so the list is reread after editing ends.
         DispatchQueue.main.async { handler?(newName) }
     }
 }
 
-/// 얇은 열 머리글: 바탕은 목록과 같고 열 사이와 아래에 구분선만 둔다 (DESIGN 4장).
+/// Thin column header: same background as the list, with dividers only between columns and below (DESIGN §4).
 @MainActor
 final class ThemedHeaderView: NSTableHeaderView {
-    /// 머리글 글자 줄의 높이.
+    /// Height of the header text line.
     static let titleHeight: CGFloat = 28
-    /// 아래 구분선과 첫 줄 사이 빈 칸. 첫 줄의 하이라이트가 구분선에 붙지 않게 한다.
+    /// Gap between the bottom divider and the first row, so the first row's highlight does not touch the divider.
     static let bottomGap: CGFloat = Theme.Space.xs
 
     override func draw(_ dirtyRect: NSRect) {
@@ -361,12 +361,12 @@ final class ThemedHeaderView: NSTableHeaderView {
 
 @MainActor
 final class ThemedHeaderCell: NSTableHeaderCell {
-    /// 정렬 표시(▲) 자리를 오른쪽에 남긴다. 정렬하지 않는 좁은 열은 끈다.
+    /// Leaves room for the sort indicator (▲) on the right. Off for narrow columns that don't sort.
     var reservesSortIndicator = true
-    /// 왼쪽 정렬 글자가 열 왼쪽에서 떨어지는 거리.
+    /// Inset of left-aligned text from the column's left edge.
     var titleInset: CGFloat = 10
 
-    /// 칸에서 아래 빈 칸을 뺀 글자 줄 부분.
+    /// The text line part of the cell, without the gap below.
     private func titleRow(_ cellFrame: NSRect, in controlView: NSView) -> NSRect {
         var rect = cellFrame
         rect.size.height = max(0, rect.height - ThemedHeaderView.bottomGap)
@@ -378,7 +378,7 @@ final class ThemedHeaderCell: NSTableHeaderCell {
         Theme.contentBackground.setFill()
         fullFrame.fill()
         let cellFrame = titleRow(fullFrame, in: controlView)
-        // 열 사이에만 구분선을 긋는다. 맨 오른쪽 열 끝은 비워 둔다.
+        // Dividers only between columns. The end of the rightmost column stays open.
         let table = (controlView as? NSTableHeaderView)?.tableView
         let isLast = table?.tableColumns.last(where: { !$0.isHidden })?.headerCell === self
         if !isLast {
@@ -411,7 +411,7 @@ final class ThemedHeaderCell: NSTableHeaderCell {
               let column = table.tableColumns.first(where: { $0.headerCell === self }),
               let key = column.sortDescriptorPrototype?.key,
               let descriptor = table.sortDescriptors.first, descriptor.key == key else { return }
-        // 정렬 중인 열: 작은 꺾쇠.
+        // Column being sorted: a small chevron.
         let name = descriptor.ascending ? "chevron.up" : "chevron.down"
         let config = NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold)
             .applying(.init(paletteColors: [Theme.secondaryText]))

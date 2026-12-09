@@ -2,8 +2,8 @@ import Foundation
 import CoreServices
 import Darwin
 
-/// 잘라내기/복사 상태. 시스템 대지(NSPasteboard) 연동은 UI 쪽 책임이고,
-/// 여기서는 "마지막으로 잘라낸 URL 목록" 을 기억해 붙여넣기 시 이동인지 판단한다.
+/// Cut and copy state. Syncing with the system pasteboard (NSPasteboard) is the UI's job;
+/// this remembers "the last URLs cut" to decide whether a paste is a move.
 public struct FileClipboard: Sendable, Equatable {
     public enum Mode: Sendable { case copy, cut }
     public private(set) var urls: [URL] = []
@@ -11,18 +11,18 @@ public struct FileClipboard: Sendable, Equatable {
     public init() {}
     public mutating func set(_ urls: [URL], mode: Mode) { self.urls = urls; self.mode = mode }
     public mutating func clear() { urls = []; mode = .copy }
-    /// 이 URL 이 잘라내기 상태인가 (목록에서 흐리게 표시).
+    /// Whether this URL is cut (shown dimmed in the list).
     public func isCut(_ url: URL) -> Bool { mode == .cut && urls.contains(url) }
 }
 
 public enum SizeFormatter {
     private static let units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"]
 
-    /// 크기 표기: 알맞은 단위에 유효 숫자 세 자리 (Windows 속성 창 방식).
-    /// 512 B, 1.5 KB, 12.3 MB, 123 MB, 0.97 GB. 단위는 1024 배씩이다.
-    /// 숫자가 세 자리를 넘지 않게 1000 부터 다음 단위로 올리고 (바이트는 1023 까지),
-    /// 반올림으로 "1000 KB" 가 되지 않도록 버린다. 뒤의 0 은 지운다 (1.50 → 1.5).
-    /// locale 은 소수점 기호만 바꾼다. 기본값은 "1.5" 처럼 고정 형식.
+    /// Size text: the right unit with three significant digits (as in the Windows properties window).
+    /// 512 B, 1.5 KB, 12.3 MB, 123 MB, 0.97 GB. Units step by 1024.
+    /// Moves to the next unit from 1000 so the number never exceeds three digits (bytes go up to 1023),
+    /// and truncates so rounding never gives "1000 KB". Trailing zeros are removed (1.50 → 1.5).
+    /// locale changes only the decimal separator. The default is a fixed format such as "1.5".
     public static func humanSize(_ bytes: Int64, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         let bytes = max(0, bytes)
         guard bytes >= 1024 else { return "\(bytes) B" }
@@ -44,7 +44,7 @@ public enum SizeFormatter {
 }
 
 public enum WildcardMatcher {
-    /// 검색어 매칭. "*", "?" 와일드카드 지원, 없으면 대소문자 무시 부분 일치.
+    /// Search term matching. Supports "*" and "?" wildcards; without them, a case-insensitive substring match.
     public static func matches(_ name: String, pattern: String) -> Bool {
         guard !pattern.isEmpty else { return true }
         let pattern = pattern.lowercased()
@@ -65,7 +65,7 @@ public enum WildcardMatcher {
     }
 }
 
-/// 하위 폴더까지 이름 검색. 취소 가능, 배치로 결과 전달.
+/// Name search including subfolders. Cancelable; delivers results in batches.
 public final class FileSearch: @unchecked Sendable {
     private let root: URL
     private let query: String
@@ -77,7 +77,7 @@ public final class FileSearch: @unchecked Sendable {
     public init(root: URL, query: String, showHidden: Bool) {
         self.root = root; self.query = query; self.showHidden = showHidden
     }
-    /// 백그라운드 스레드에서 호출하라. onBatch 는 호출한 스레드에서 불린다.
+    /// Call on a background thread. onBatch is called on the calling thread.
     public func run(batchSize: Int = 200, onBatch: ([FileItem]) -> Void) {
         let canRun = lock.withLock {
             guard !cancelled && !running else { return false }
@@ -121,8 +121,8 @@ public struct FolderStats: Sendable, Equatable {
 }
 
 public enum FolderSizeCalculator {
-    /// 재귀 합계 (속성 창). isCancelled 가 true 면 중단하고 그때까지 합계를 돌려준다.
-    /// 선택한 루트의 링크는 따라가며, 폴더 안에서 만난 링크는 따라가지 않는다.
+    /// Recursive total (properties window). Stops when isCancelled is true and returns the total so far.
+    /// Links at the chosen roots are followed; links met inside folders are not.
     public static func stats(for urls: [URL], isCancelled: () -> Bool = { false }) -> FolderStats {
         var result = FolderStats()
         var visited = Set<String>()
@@ -159,14 +159,14 @@ public enum FolderSizeCalculator {
     }
 }
 
-/// 탐색 창 "위치" 에서 아이콘을 고르는 볼륨 종류.
+/// Volume kind used to pick icons under "Locations" in the navigation pane.
 public enum VolumeKind: String, Hashable, Sendable {
     case `internal`, external, optical, network
 
     static let networkFormats: Set<String> = ["smbfs", "afpfs", "nfs", "webdav", "ftp", "cifs", "macfuse_network"]
     static let opticalFormats: Set<String> = ["cd9660", "udf", "cddafs"]
 
-    /// 시동 볼륨과 내장 디스크는 internal, 네트워크 파일 시스템은 network, CD·DVD 는 optical, 나머지는 external.
+    /// The startup volume and internal disks are internal, network file systems network, CDs and DVDs optical, and the rest external.
     public static func classify(isRoot: Bool, isInternal: Bool, isLocal: Bool, format: String?) -> VolumeKind {
         let format = format?.lowercased() ?? ""
         if isRoot { return .internal }
@@ -184,7 +184,7 @@ public struct VolumeInfo: Hashable, Sendable {
     public let isRemovable: Bool
     public let isInternal: Bool
     public let kind: VolumeKind
-    /// 꺼낼 수 있는 볼륨 (외장 디스크, 디스크 이미지, 네트워크 공유).
+    /// Ejectable volumes (external disks, disk images, network shares).
     public let isEjectable: Bool
     public init(url: URL, name: String, totalBytes: Int64, availableBytes: Int64, isRemovable: Bool, isInternal: Bool,
                 kind: VolumeKind? = nil, isEjectable: Bool = false) {
@@ -196,8 +196,8 @@ public struct VolumeInfo: Hashable, Sendable {
 }
 
 public enum VolumeLister {
-    /// 탐색 창 "위치" 와 "내 Mac" 에 보일 마운트된 볼륨: 시동 볼륨, 외장·이동식 디스크, 디스크 이미지, 네트워크 공유.
-    /// 시스템 볼륨처럼 숨겨진 것은 뺀다.
+    /// Mounted volumes shown under "Locations" and "This Mac": the startup volume, external and removable disks, disk images and network shares.
+    /// Hidden ones such as system volumes are left out.
     public static func volumes() -> [VolumeInfo] {
         let keys: Set<URLResourceKey> = [
             .volumeNameKey, .volumeLocalizedNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
@@ -225,7 +225,7 @@ public enum VolumeLister {
         }.sorted(by: order)
     }
 
-    /// 시동 볼륨, 내장, 외장, 광학, 네트워크 순. 같은 종류는 이름순.
+    /// Startup volume, internal, external, optical, network. Same kinds sort by name.
     static func order(_ a: VolumeInfo, _ b: VolumeInfo) -> Bool {
         if (a.url.path == "/") != (b.url.path == "/") { return a.url.path == "/" }
         let rank: [VolumeKind] = [.internal, .external, .optical, .network]
@@ -235,7 +235,7 @@ public enum VolumeLister {
     }
 }
 
-/// 클라우드 저장소 위치: iCloud Drive 와 ~/Library/CloudStorage 아래의 File Provider 폴더 (OneDrive, Google Drive …).
+/// Cloud storage locations: iCloud Drive and the File Provider folders under ~/Library/CloudStorage (OneDrive, Google Drive …).
 public struct CloudDrive: Hashable, Sendable {
     public let name: String
     public let url: URL
@@ -248,7 +248,7 @@ public struct CloudDrive: Hashable, Sendable {
 public enum CloudDriveLister {
     private static let providerNames = ["GoogleDrive": "Google Drive"]
 
-    /// home 아래의 클라우드 저장소. iCloud Drive 가 먼저, 나머지는 이름순.
+    /// Cloud storage under home. iCloud Drive first, the rest by name.
     public static func drives(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [CloudDrive] {
         let manager = FileManager.default
         var drives: [CloudDrive] = []
@@ -267,7 +267,7 @@ public enum CloudDriveLister {
         for entry in named { counts[entry.provider, default: 0] += 1 }
         drives += named.map { entry in
             let provider = providerNames[entry.provider] ?? entry.provider
-            // 같은 서비스의 계정이 여럿일 때만 계정 이름을 붙인다.
+            // Add the account name only when one service has several accounts.
             let name = counts[entry.provider, default: 0] > 1 && entry.account != nil
                 ? "\(provider) (\(entry.account!))" : provider
             return CloudDrive(name: name, url: entry.url, isICloud: false)
@@ -281,7 +281,7 @@ public enum CloudDriveLister {
     }
 }
 
-/// 빠른 액세스 고정 폴더. JSON 파일에 저장.
+/// Folders pinned to Quick access, saved in a JSON file.
 public final class PinnedFolderStore: @unchecked Sendable {
     private let storageURL: URL
     private let lock = NSLock()
@@ -302,7 +302,7 @@ public final class PinnedFolderStore: @unchecked Sendable {
                 + ["Desktop", "Documents", "Downloads"].map { home.appendingPathComponent($0, isDirectory: true) }
         }
     }
-    /// 저장 파일이 없으면 기본값은 Finder 사이드바와 같다: 응용 프로그램, 데스크탑, 문서, 다운로드.
+    /// Without a saved file the defaults match the Finder sidebar: Applications, Desktop, Documents, Downloads.
     public var folders: [URL] { lock.withLock { storedFolders } }
     public func pin(_ url: URL) {
         guard url.isFileURL else { return }
@@ -341,10 +341,10 @@ public final class PinnedFolderStore: @unchecked Sendable {
     }
 }
 
-/// FSEvents 파일 단위 감시. 루트와 직속 자식의 내용/메타데이터 변경을 main 큐에서 알린다 (0.3초 디바운스).
-/// 심볼릭 링크는 감시 시작 전에 해석하며, 깊은 하위 트리의 이벤트는 무시한다.
-/// 감시 경로 또는 상위 폴더의 삭제/이름 변경도 onChange 를 호출한다.
-/// 경로를 자동으로 따라가지 않으므로 호출자는 경로 유효성을 확인하고 stop 후 새 감시자를 만들어야 한다.
+/// FSEvents file-level watching. Reports content and metadata changes of the root and its direct children on the main queue (0.3 s debounce).
+/// Symbolic links are resolved before watching starts; events deep in the subtree are ignored.
+/// Deleting or renaming the watched path or a parent folder also calls onChange.
+/// It never follows the path on its own, so callers must check the path is still valid, stop, and create a new watcher.
 public final class DirectoryWatcher: @unchecked Sendable {
     private let lock = NSLock()
     private let queue = DispatchQueue(label: "ExplorerCore.DirectoryWatcher")
@@ -456,9 +456,9 @@ public final class DirectoryWatcher: @unchecked Sendable {
     }
 }
 
-/// 읽기 오류 분류.
+/// Read error kinds.
 public enum FileAccess {
-    /// 권한이 없어 읽지 못했다. macOS 개인정보 보호(전체 디스크 접근 권한)가 막은 ~/.Trash 같은 폴더도 여기에 든다.
+    /// Could not read for lack of permission. Folders such as ~/.Trash blocked by macOS privacy protection (Full Disk Access) land here too.
     public static func isPermissionDenied(_ error: Error) -> Bool {
         let error = error as NSError
         if error.domain == NSCocoaErrorDomain, error.code == NSFileReadNoPermissionError { return true }

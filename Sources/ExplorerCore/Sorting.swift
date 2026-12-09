@@ -7,7 +7,7 @@ public enum SortKey: String, CaseIterable, Codable, Sendable {
 public struct SortOrder: Equatable, Codable, Sendable {
     public var key: SortKey
     public var ascending: Bool
-    /// Windows 처럼 폴더를 항상 파일 앞에 둔다 (오름/내림차순 모두).
+    /// Like Windows, folders always come before files (ascending and descending).
     public var foldersFirst: Bool
     public init(key: SortKey = .name, ascending: Bool = true, foldersFirst: Bool = true) {
         self.key = key; self.ascending = ascending; self.foldersFirst = foldersFirst
@@ -15,7 +15,7 @@ public struct SortOrder: Equatable, Codable, Sendable {
 }
 
 public enum FileSorter {
-    /// 이름 비교는 자연 정렬(file2 < file10, 대소문자 무시). 동률이면 이름으로 2차 정렬.
+    /// Names compare naturally (file2 < file10, case-insensitive). Ties fall back to the name.
     public static func sorted(_ items: [FileItem], by order: SortOrder) -> [FileItem] {
         items.sorted { lhs, rhs in
             if order.foldersFirst && lhs.isNavigable != rhs.isNavigable { return lhs.isNavigable }

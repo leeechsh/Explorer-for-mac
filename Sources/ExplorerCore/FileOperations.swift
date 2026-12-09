@@ -2,11 +2,11 @@ import Foundation
 import Darwin
 
 public enum ConflictPolicy: Sendable {
-    /// 덮어쓰기
+    /// Overwrite
     case replace
-    /// 건너뛰기
+    /// Skip
     case skip
-    /// "이름 (2).ext" 로 둘 다 유지
+    /// Keep both, as "name (2).ext"
     case keepBoth
 }
 
@@ -17,32 +17,32 @@ public enum FileOperationError: LocalizedError, Equatable {
     case destinationContainsSource(String)
     case notFound(String)
     case cancelled
-    /// 영구 삭제가 일부 완료된 뒤 실패했다. deleted 는 삭제가 완료된 최상위 항목들이다.
+    /// Permanent deletion failed after deleting some items. deleted holds the top-level items that were deleted.
     case partialDeletion(deleted: [URL], failed: URL, reason: String)
     case failed(String)
     public var errorDescription: String? {
         switch self {
-        case .invalidName(let s): return CL("잘못된 이름입니다: %@", s)
-        case .alreadyExists(let s): return CL("같은 이름의 항목이 이미 있습니다: %@", s)
-        case .destinationInsideSource(let s): return CL("대상 폴더가 원본 폴더 안에 있습니다: %@", s)
-        case .destinationContainsSource(let s): return CL("대상 항목이 원본을 포함하고 있습니다: %@", s)
-        case .notFound(let s): return CL("항목을 찾을 수 없습니다: %@", s)
-        case .cancelled: return CL("파일 작업이 취소되었습니다.")
+        case .invalidName(let s): return CL("The name is invalid: %@", s)
+        case .alreadyExists(let s): return CL("An item with the same name already exists: %@", s)
+        case .destinationInsideSource(let s): return CL("The destination folder is inside the source folder: %@", s)
+        case .destinationContainsSource(let s): return CL("The destination item contains the source: %@", s)
+        case .notFound(let s): return CL("Item not found: %@", s)
+        case .cancelled: return CL("The file operation was canceled.")
         case .partialDeletion(let deleted, let failed, let reason):
-            return CL("영구 삭제 실패: %@\n%@\n삭제 완료:\n%@", failed.path, reason, deleted.map(\.path).joined(separator: "\n"))
+            return CL("Permanent deletion failed: %@\n%@\nDeleted:\n%@", failed.path, reason, deleted.map(\.path).joined(separator: "\n"))
         case .failed(let s): return s
         }
     }
 }
 
-/// 실행 취소(Cmd+Z)용 기록.
+/// Record for undo (Cmd+Z).
 public enum FileOperationRecord: Sendable, Equatable {
     case copied(created: [URL])
     case moved(pairs: [MovePair])
     case renamed(from: URL, to: URL)
-    case trashed(pairs: [MovePair])   // from: 원래 위치, to: 휴지통 또는 같은 볼륨의 숨김 백업 위치
+    case trashed(pairs: [MovePair])   // from: original location, to: the Trash or a hidden backup on the same volume
     case created(URL)
-    /// 순서대로 완료한 작업들. 실행 취소는 역순으로 수행하며 덮어쓴 항목도 복구한다.
+    /// Operations completed in order. Undo runs them in reverse and also restores overwritten items.
     indirect case compound(records: [FileOperationRecord])
 }
 
@@ -54,7 +54,7 @@ public struct MovePair: Sendable, Equatable {
 
 public struct OperationResult: Sendable {
     public let record: FileOperationRecord?
-    /// 결과로 생긴(혹은 이동된) 항목들 — 붙여넣기 후 선택에 쓴다.
+    /// Items created (or moved) by the operation, used to select them after pasting.
     public let resultURLs: [URL]
     public let skipped: [URL]
     public init(record: FileOperationRecord?, resultURLs: [URL], skipped: [URL]) {
@@ -63,64 +63,64 @@ public struct OperationResult: Sendable {
 }
 
 public enum FileOperations {
-    /// Undo/Redo에서 기록을 완전히 폐기할 때 호출한다. 이 프로세스가 소유한 숨김 백업만 삭제한다.
-    /// 다른 유지 중인 기록에서도 사용하는 기록은 폐기하지 말 것. 반복 호출은 안전하다.
+    /// Call when undo or redo drops a record for good. Deletes only hidden backups this process owns.
+    /// Don't discard a record that another kept record still uses. Calling it again is safe.
     @discardableResult
     public static func discardBackups(for record: FileOperationRecord) throws -> [URL] {
         try FileOperationArtifacts.shared.discardBackups(for: record)
     }
 
-    /// 앱 시작 시 백그라운드에서 호출한다. 소유 기록과 파일 식별자가 일치하는 종료된 세션만 정리한다.
-    /// 최소 24시간 보존하며, 완료가 확인되지 않은 원본 백업은 복구용으로 남긴다.
+    /// Call in the background at app launch. Cleans up only ended sessions whose ownership record and file identifiers match.
+    /// Keeps everything at least 24 hours, and leaves source backups whose completion was never confirmed for recovery.
     @discardableResult
     public static func cleanupStaleArtifacts(olderThan date: Date) throws -> [URL] {
         try FileOperationArtifacts.shared.cleanupStaleArtifacts(olderThan: date)
     }
 
-    /// 같은 폴더로 복사하면 Windows 처럼 "이름 - 복사본.ext", "이름 - 복사본 (2).ext".
+    /// Copying into the same folder gives "name - Copy.ext", "name - Copy (2).ext" like Windows.
     public static func copy(_ sources: [URL], to destination: URL, conflict: ConflictPolicy) throws -> OperationResult {
         try copy(sources, to: destination, conflict: { _ in conflict })
     }
 
-    /// 폴더끼리는 재귀 병합하고 파일/패키지 충돌마다 정책을 선택한다.
-    /// 같은 폴더 복사와 배치 내 파일 이름 충돌은 질문 없이 복사본을 만든다. 같은 이름 폴더는 모두 병합한다.
+    /// Folders merge recursively; each file or package conflict picks a policy.
+    /// Copies into the same folder and name clashes within the batch make copies without asking. Same-name folders always merge.
     public static func copy(_ sources: [URL], to destination: URL, conflict: (URL) -> ConflictPolicy) throws -> OperationResult {
         try copy(sources, to: destination, conflict: conflict, progress: nil)
     }
 
-    /// 진행률/취소 지원 복사. 취소 시 이번 배치 전체를 롤백한 뒤 cancelled 를 던진다.
+    /// Copy with progress and cancel. Canceling rolls back the whole batch, then throws cancelled.
     public static func copy(_ sources: [URL], to destination: URL, conflict: (URL) -> ConflictPolicy,
                             progress: OperationProgress?) throws -> OperationResult {
         try transfer(sources, to: destination, moving: false, conflict: conflict, progress: progress)
     }
-    /// 같은 폴더로 이동은 아무 것도 하지 않는다. 폴더를 자기 하위로 옮기면 destinationInsideSource.
+    /// Moving into the same folder does nothing. Moving a folder into its own subfolder throws destinationInsideSource.
     public static func move(_ sources: [URL], to destination: URL, conflict: ConflictPolicy) throws -> OperationResult {
         try move(sources, to: destination, conflict: { _ in conflict })
     }
 
-    /// 폴더끼리는 재귀 병합하고 파일/패키지 충돌마다 정책을 선택한다.
-    /// 배치 안에서 이미 사용한 파일 이름은 질문 없이 둘 다 유지한다. 같은 이름 폴더는 모두 병합한다.
+    /// Folders merge recursively; each file or package conflict picks a policy.
+    /// File names already used within the batch keep both without asking. Same-name folders always merge.
     public static func move(_ sources: [URL], to destination: URL, conflict: (URL) -> ConflictPolicy) throws -> OperationResult {
         try move(sources, to: destination, conflict: conflict, progress: nil)
     }
 
-    /// 진행률/취소 지원 이동. 같은 볼륨에서는 이름 변경 후 항목 단위로 보고한다.
+    /// Move with progress and cancel. On the same volume it renames, then reports per item.
     public static func move(_ sources: [URL], to destination: URL, conflict: (URL) -> ConflictPolicy,
                             progress: OperationProgress?) throws -> OperationResult {
         try transfer(sources, to: destination, moving: true, conflict: conflict, progress: progress)
     }
 
-    /// 볼륨 정보를 읽을 수 없으면 false. 존재하지 않는 경로는 가장 가까운 상위 항목으로 비교한다.
+    /// false if volume information cannot be read. A path that does not exist is compared by its nearest existing ancestor.
     public static func isSameVolume(_ a: URL, _ b: URL) -> Bool {
         guard let lhs = volumeIdentifier(for: a), let rhs = volumeIdentifier(for: b) else { return false }
         return lhs.isEqual(rhs)
     }
-    /// 휴지통으로 이동 (FileManager.trashItem).
+    /// Move to the Trash (FileManager.trashItem).
     public static func trash(_ urls: [URL]) throws -> OperationResult {
         try trash(urls, progress: nil)
     }
 
-    /// 진행률/취소 지원 휴지통 이동. 취소 시 완료한 항목도 원래 위치로 복원한다.
+    /// Move to the Trash with progress and cancel. Canceling also restores items already moved.
     public static func trash(_ urls: [URL], progress: OperationProgress?) throws -> OperationResult {
         if progress?.isCancelled == true { throw FileOperationError.cancelled }
         for url in urls { try requireItem(url) }
@@ -139,7 +139,7 @@ public enum FileOperations {
         }
         return OperationResult(record: pairs.isEmpty ? nil : .trashed(pairs: pairs), resultURLs: pairs.map(\.to), skipped: [])
     }
-    /// 영구 삭제 (Shift+Delete). 일부 완료 후 실패하면 partialDeletion 에 삭제 목록을 담는다.
+    /// Permanent deletion (Shift+Delete). If it fails partway, partialDeletion carries the list of deleted items.
     public static func deletePermanently(_ urls: [URL]) throws {
         for url in urls { try requireItem(url) }
         var deleted: [URL] = []
@@ -152,7 +152,7 @@ public enum FileOperations {
             deleted.append(url)
         }
     }
-    /// 이름 바꾸기. 빈 이름, "/", ":" 포함, "." ".." 은 invalidName. 대소문자만 바꾸는 것은 허용.
+    /// Rename. An empty name, one containing "/" or ":", "." and ".." are invalidName. Changing only the case is allowed.
     public static func rename(_ url: URL, to newName: String) throws -> OperationResult {
         try validateName(newName)
         try requireItem(url)
@@ -173,9 +173,9 @@ public enum FileOperations {
         }
         return OperationResult(record: .renamed(from: url, to: target), resultURLs: [target], skipped: [])
     }
-    /// "새 폴더", "새 폴더 (2)" ...
+    /// "New folder", "New folder (2)" ...
     public static func createFolder(in directory: URL) throws -> OperationResult {
-        try createFolder(in: directory, baseName: CL("새 폴더"))
+        try createFolder(in: directory, baseName: CL("New folder"))
     }
 
     public static func createFolder(in directory: URL, baseName: String) throws -> OperationResult {
@@ -186,9 +186,9 @@ public enum FileOperations {
         try manager.createDirectory(at: target, withIntermediateDirectories: false)
         return OperationResult(record: .created(target), resultURLs: [target], skipped: [])
     }
-    /// 빈 파일. "새 텍스트 문서.txt", "새 텍스트 문서 (2).txt" ...
+    /// An empty file. "New Text Document.txt", "New Text Document (2).txt" ...
     public static func createFile(in directory: URL) throws -> OperationResult {
-        try createFile(in: directory, baseName: CL("새 텍스트 문서.txt"))
+        try createFile(in: directory, baseName: CL("New Text Document.txt"))
     }
 
     public static func createFile(in directory: URL, baseName: String) throws -> OperationResult {
@@ -199,14 +199,14 @@ public enum FileOperations {
         try Data().write(to: target, options: .withoutOverwriting)
         return OperationResult(record: .created(target), resultURLs: [target], skipped: [])
     }
-    /// directory 안에서 겹치지 않는 이름. "a.txt" → "a (2).txt", 폴더 "x" → "x (2)".
+    /// A name not taken in directory. "a.txt" → "a (2).txt", folder "x" → "x (2)".
     public static func uniqueName(_ name: String, in directory: URL) -> String {
         availableName(name, in: directory, isDirectory: hasWholeDirectoryName(directory.appendingPathComponent(name)))
     }
-    /// 선택 항목을 ZIP 최상위에 압축한다. 첫 항목의 이름으로 ZIP 이름을 정하며 macOS 메타데이터는 제외한다.
-    /// 비 ASCII 엔트리는 로컬/중앙 헤더의 UTF-8 플래그를 모두 설정한다.
+    /// Compresses the selection at the top level of a ZIP. The first item's name names the ZIP; macOS metadata is left out.
+    /// Non-ASCII entries set the UTF-8 flag in both the local and central headers.
     public static func compress(_ urls: [URL], in directory: URL) throws -> OperationResult {
-        guard let first = urls.first else { throw FileOperationError.failed(CL("압축할 항목이 없습니다.")) }
+        guard let first = urls.first else { throw FileOperationError.failed(CL("There are no items to compress.")) }
         try requireDirectory(directory)
         for url in urls { try requireItem(url) }
         let stem = nameParts(first.lastPathComponent, isDirectory: isDirectoryItem(first)).stem
@@ -234,7 +234,7 @@ public enum FileOperations {
         try manager.moveItem(at: output, to: archive)
         return OperationResult(record: .created(archive), resultURLs: [archive], skipped: [])
     }
-    /// zip 을 같은 이름 폴더로 풀기 (ditto -x -k).
+    /// Extracts a zip into a folder of the same name (ditto -x -k).
     public static func extract(_ zip: URL, to directory: URL) throws -> OperationResult {
         try requireItem(zip)
         try requireDirectory(directory)
@@ -250,7 +250,7 @@ public enum FileOperations {
         try manager.moveItem(at: output, to: target)
         return OperationResult(record: .created(target), resultURLs: [target], skipped: [])
     }
-    /// 실행 취소. 되돌린 뒤의 기록(다시 실행용)을 돌려준다.
+    /// Undo. Returns the record after reverting (for redo).
     @discardableResult
     public static func undo(_ record: FileOperationRecord) throws -> FileOperationRecord? {
         try undo(record, trashItem: trashItemURL)
@@ -308,7 +308,7 @@ public enum FileOperations {
     private static func requireDirectory(_ url: URL) throws {
         try requireItem(url)
         guard try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
-            throw FileOperationError.failed(CL("폴더가 아닙니다: %@", url.path))
+            throw FileOperationError.failed(CL("Not a folder: %@", url.path))
         }
     }
 
@@ -348,7 +348,7 @@ public enum FileOperations {
         process.waitUntilExit()
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
             let message = String(data: diagnostics, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            throw FileOperationError.failed(message.isEmpty ? CL("압축 작업에 실패했습니다 (%d).", process.terminationStatus) : message)
+            throw FileOperationError.failed(message.isEmpty ? CL("The archive operation failed (%d).", process.terminationStatus) : message)
         }
     }
 
@@ -383,7 +383,7 @@ public enum FileOperations {
             catch { failures.append("\(pair.to.path): \(error.localizedDescription)") }
         }
         guard failures.isEmpty else {
-            throw FileOperationError.failed(CL("%@\n복구 실패: %@", original.localizedDescription, failures.joined(separator: "\n")))
+            throw FileOperationError.failed(CL("%@\nRestore failed: %@", original.localizedDescription, failures.joined(separator: "\n")))
         }
         throw original
     }
@@ -582,7 +582,7 @@ public enum FileOperations {
                 var target = destination.appendingPathComponent(source.lastPathComponent)
                 if !moving && sameParent {
                     let parts = nameParts(source.lastPathComponent, isDirectory: wholeName)
-                    let name = availableName(CL("%@ - 복사본", parts.stem) + parts.suffix, in: destination, isDirectory: wholeName)
+                    let name = availableName(CL("%@ - Copy", parts.stem) + parts.suffix, in: destination, isDirectory: wholeName)
                     target = destination.appendingPathComponent(name)
                 }
                 if let completed = try transferItem(source, to: target, moving: moving,
@@ -698,7 +698,7 @@ public enum FileOperations {
             throw error
         }
         guard let target = result as URL? else {
-            throw FileOperationError.failed(CL("휴지통 위치를 확인할 수 없습니다: %@", url.path))
+            throw FileOperationError.failed(CL("Cannot determine the Trash location: %@", url.path))
         }
         return target
     }
@@ -714,7 +714,7 @@ public enum FileOperations {
             guard exists(url) else { throw trashError }
             do { return try hiddenBackup(url, excluding: excluding) }
             catch {
-                throw FileOperationError.failed(CL("%@\n숨김 백업 실패: %@", trashError.localizedDescription, error.localizedDescription))
+                throw FileOperationError.failed(CL("%@\nHidden backup failed: %@", trashError.localizedDescription, error.localizedDescription))
             }
         }
     }
@@ -724,11 +724,11 @@ public enum FileOperations {
         // Keep backups outside every source/destination tree: merging must not pick them up,
         // and restoring or removing a container must not relocate another record's backup.
         while excluding.contains(where: { contains(parent, in: $0) }) {
-            guard parent.path != "/" else { throw FileOperationError.failed(CL("안전한 백업 폴더가 없습니다: %@", url.path)) }
+            guard parent.path != "/" else { throw FileOperationError.failed(CL("No safe backup folder is available: %@", url.path)) }
             parent.deleteLastPathComponent()
         }
         guard isSameVolume(url, parent) else {
-            throw FileOperationError.failed(CL("같은 볼륨에 백업 폴더가 없습니다: %@", url.path))
+            throw FileOperationError.failed(CL("No backup folder is available on the same volume: %@", url.path))
         }
         let backup = try FileOperationArtifacts.shared.makeBackup(of: url, in: parent)
         return MovePair(from: url, to: backup)
@@ -836,7 +836,7 @@ public enum FileOperations {
             catch { failures.append(error.localizedDescription) }
         }
         guard failures.isEmpty else {
-            throw FileOperationError.failed(CL("%@\n복구 실패: %@", original.localizedDescription, failures.joined(separator: "\n")))
+            throw FileOperationError.failed(CL("%@\nRestore failed: %@", original.localizedDescription, failures.joined(separator: "\n")))
         }
         throw original
     }

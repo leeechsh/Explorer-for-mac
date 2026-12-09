@@ -1,9 +1,9 @@
 #!/bin/bash
-# swift build -c release 후 build/Explorer.app 번들을 만들고 ad-hoc 서명한다.
-# CONFIG=debug 로 실행하면 디버그 빌드로 번들을 만든다 (스냅숏·하네스 확인용).
-# release 는 Apple Silicon 과 Intel 을 함께 담은 유니버설 바이너리다.
-# ARCHS=arm64 또는 ARCHS=x86_64 로 한 아키텍처만 빌드할 수 있다 (GitHub Actions 릴리스가 이렇게 나눠 만든다).
-# SIGN_IDENTITY="Developer ID Application: ..." 를 주면 그 인증서와 hardened runtime 으로 서명한다 (공증용).
+# Runs swift build -c release, then makes the build/Explorer.app bundle and signs it ad hoc.
+# CONFIG=debug builds the bundle from a debug build (for snapshots and the harness).
+# release is a universal binary with both Apple Silicon and Intel.
+# ARCHS=arm64 or ARCHS=x86_64 builds a single architecture (the GitHub Actions release splits builds this way).
+# SIGN_IDENTITY="Developer ID Application: ..." signs with that certificate and the hardened runtime (for notarization).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,14 +17,14 @@ echo "==> swift build -c $CONFIG"
 ARCH_FLAGS=()
 if [[ "$CONFIG" == release ]]; then
     for arch in ${ARCHS:-arm64 x86_64}; do
-        [[ "$arch" == arm64 || "$arch" == x86_64 ]] || { echo "알 수 없는 아키텍처: $arch" >&2; exit 1; }
+        [[ "$arch" == arm64 || "$arch" == x86_64 ]] || { echo "Unknown architecture: $arch" >&2; exit 1; }
         ARCH_FLAGS+=(--arch "$arch")
     done
 fi
 swift build -c "$CONFIG" --product Explorer ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
 BIN_DIR="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 
-echo "==> 번들 생성: $APP"
+echo "==> Creating bundle: $APP"
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
 cp "$BIN_DIR/Explorer" "$CONTENTS/MacOS/Explorer"
@@ -38,22 +38,22 @@ done
 printf 'APPL????' > "$CONTENTS/PkgInfo"
 plutil -lint "$CONTENTS/Info.plist" >/dev/null
 
-# 배포용 SIGN_IDENTITY 가 없으면 scripts/make-signing-cert.sh 로 만든 로컬 인증서를 쓴다.
-# 같은 인증서로 서명해야 다시 빌드해도 전체 디스크 접근 권한 같은 허용이 유지된다.
+# Without a release SIGN_IDENTITY, use the local certificate made by scripts/make-signing-cert.sh.
+# Signing with the same certificate keeps grants such as Full Disk Access across rebuilds.
 LOCAL_IDENTITY="${LOCAL_SIGN_IDENTITY:-Explorer Local Signing}"
-# 인증서가 없으면 security 가 오류로 끝난다 (CI 등). pipefail 에 걸려 멈추지 않고 ad-hoc 서명으로 넘어가게 한다.
+# Without the certificate, security exits with an error (CI and the like). Don't let pipefail stop here; fall back to ad hoc signing.
 LOCAL_HASH="$(security find-certificate -c "$LOCAL_IDENTITY" -Z 2>/dev/null | awk '/SHA-1 hash:/ {print $3; exit}' || true)"
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
-    echo "==> 서명: $SIGN_IDENTITY"
+    echo "==> Signing: $SIGN_IDENTITY"
     codesign --force --sign "$SIGN_IDENTITY" --options runtime --timestamp "$APP"
 elif [[ -n "$LOCAL_HASH" ]]; then
-    echo "==> 로컬 인증서 서명: $LOCAL_IDENTITY"
+    echo "==> Signing with local certificate: $LOCAL_IDENTITY"
     codesign --force --sign "$LOCAL_HASH" --timestamp=none "$APP"
 else
-    echo "==> ad-hoc 서명"
+    echo "==> Ad hoc signing"
     codesign --force --sign - --timestamp=none "$APP"
 fi
 codesign --verify --strict "$APP"
 
-echo "==> 완료: $APP"
+echo "==> Done: $APP"

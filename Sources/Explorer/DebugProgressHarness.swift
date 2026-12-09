@@ -3,10 +3,10 @@ import ExplorerCore
 
 #if DEBUG
 
-/// 진행률 창 확인용 하네스. 디버그 빌드에만 들어가고 EXPLORER_PROGRESS_HARNESS 가 있을 때만 돈다.
-/// 그 폴더 아래 work 폴더에 큰 파일을 만들고 실제 붙여넣기·휴지통 경로로 작업을 돌린다.
-/// 결과는 harness.log 에, 진행률 창 캡처는 progress-*.png 로 남긴다. 화면 조작은 하지 않는다.
-/// 마지막 장면은 탐색기 창을 모두 닫고 작업이 끝나면 앱이 스스로 종료하는지 본다 (R1).
+/// Harness for checking the progress window. Only in debug builds, and only runs when EXPLORER_PROGRESS_HARNESS is set.
+/// Makes big files in a work folder under that folder and runs operations through the real paste and Trash paths.
+/// Results go to harness.log and progress window captures to progress-*.png. It does not drive the screen.
+/// The last scene closes every Explorer window and checks that the app quits on its own once the work ends (R1).
 @MainActor
 enum DebugProgressHarness {
     static var isRequested: Bool { ProcessInfo.processInfo.environment["EXPLORER_PROGRESS_HARNESS"] != nil }
@@ -53,7 +53,7 @@ enum DebugProgressHarness {
 
     private static var center: FileProgressCenter { .shared }
 
-    /// 오류 알림이 떴는지. 시트나 모달 창을 본다.
+    /// Whether an error alert appeared. Looks at sheets and modal windows.
     private static var alertShown: Bool {
         NSApp.modalWindow != nil || NSApp.windows.contains { $0.attachedSheet != nil }
     }
@@ -97,7 +97,7 @@ enum DebugProgressHarness {
             NSApp.terminate(nil)
             return
         }
-        // EXPLORER_PROGRESS_HARNESS_SCENES 가 있으면 큰 파일 장면 대신 지정한 장면만 돈다.
+        // With EXPLORER_PROGRESS_HARNESS_SCENES set, only the named scenes run instead of the big file scenes.
         if let scenes = ProcessInfo.processInfo.environment["EXPLORER_PROGRESS_HARNESS_SCENES"] {
             let names = Set(scenes.split(separator: ",").map(String.init))
             if names.contains("conflict") { await conflictCancelScenes(browser: browser, window: window, work: work) }
@@ -109,23 +109,23 @@ enum DebugProgressHarness {
         }
         let big: [URL], small: [URL], trashable: [URL]
         do {
-            big = try makeFiles(in: work.appendingPathComponent("원본"), count: 6, megabytes: 512, prefix: "큰 파일")
-            small = try makeFiles(in: work.appendingPathComponent("작은 원본"), count: 1, megabytes: 16, prefix: "작은 파일")
-            trashable = try makeFiles(in: work.appendingPathComponent("휴지통 원본"), count: 3, megabytes: 16, prefix: "버릴 파일")
+            big = try makeFiles(in: work.appendingPathComponent("Source"), count: 6, megabytes: 512, prefix: "Big file")
+            small = try makeFiles(in: work.appendingPathComponent("Small source"), count: 1, megabytes: 16, prefix: "Small file")
+            trashable = try makeFiles(in: work.appendingPathComponent("Trash source"), count: 3, megabytes: 16, prefix: "File to trash")
         } catch {
             log("FAIL setup \(error)")
             NSApp.terminate(nil)
             return
         }
-        let target = work.appendingPathComponent("대상", isDirectory: true)
+        let target = work.appendingPathComponent("Target", isDirectory: true)
         try? fm.createDirectory(at: target, withIntermediateDirectories: true)
         browser.navigate(to: work)
         await pause(0.5)
 
-        check("작업이 없으면 진행률 메뉴 꺼짐", menuEnabled == false, "\(String(describing: menuEnabled))")
+        check("Progress menu off with no work", menuEnabled == false, "\(String(describing: menuEnabled))")
         checkMonotonicPercent()
 
-        // 1. 짧은 작업은 창을 띄우지 않는다.
+        // 1. Short operations don't show the window.
         var everShown = false
         let shortDone = Flag()
         let shortTask = Task {
@@ -140,20 +140,20 @@ enum DebugProgressHarness {
         await pause(0.8)
         everShown = everShown || center.isPanelVisible
         let shortOK = await shortTask.value
-        check("짧은 작업은 창이 뜨지 않음", shortOK && !everShown && !center.isPanelVisible,
+        check("Short operation shows no window", shortOK && !everShown && !center.isPanelVisible,
               "result=\(shortOK) shown=\(everShown)")
         try? fm.removeItem(at: target.appendingPathComponent(small[0].lastPathComponent))
 
-        // 2. 큰 파일 복사는 0.5초 뒤 진행률을 보이고 끝나면 닫힌다.
+        // 2. A big file copy shows progress after 0.5 s and closes when done.
         let copyTask = Task { await browser.performTransfer(big, to: target, move: false) }
         let started = ProcessInfo.processInfo.systemUptime
         let appeared = await wait(10) { center.isPanelVisible }
         let delay = ProcessInfo.processInfo.systemUptime - started
-        check("작업 중에는 진행률 메뉴 켜짐", menuEnabled == true)
+        check("Progress menu on during work", menuEnabled == true)
         await wait(5) { (center.jobs.first?.snapshot?.completedBytes ?? 0) > 0 }
         let snapshot = center.jobs.first?.snapshot
-        check("큰 복사 진행 창 표시", appeared && delay >= FileProgressCenter.showDelay,
-              String(format: "%.2fs 뒤 표시, %@", delay, snapshot.map { "\($0.completedBytes)/\($0.totalBytes) B, \($0.currentName)" } ?? "값 없음"))
+        check("Big copy shows progress window", appeared && delay >= FileProgressCenter.showDelay,
+              String(format: "shown after %.2fs, %@", delay, snapshot.map { "\($0.completedBytes)/\($0.totalBytes) B, \($0.currentName)" } ?? "no value"))
         if let panel = center.panelWindow {
             await pause(0.4)
             capture(panel, folder.appendingPathComponent("progress-light.png"))
@@ -164,11 +164,11 @@ enum DebugProgressHarness {
         }
         let copied = await copyTask.value
         await wait(1) { !center.isPanelVisible }
-        check("큰 복사 완료 후 창 닫힘", copied && !center.isPanelVisible && contents(target).count == big.count,
-              "대상 항목 \(contents(target).count)개")
+        check("Window closes after big copy", copied && !center.isPanelVisible && contents(target).count == big.count,
+              "\(contents(target).count) target items")
         for name in contents(target) { try? fm.removeItem(at: target.appendingPathComponent(name)) }
 
-        // 3. 취소하면 롤백하고 알림을 띄우지 않는다. 큐에서 기다리던 휴지통 작업도 취소한다.
+        // 3. Canceling rolls back and shows no alert. The Trash operation waiting in the queue is canceled too.
         let before = contents(target)
         let cancelTask = Task { await browser.performTransfer(big, to: target, move: false) }
         await wait(10) { center.isPanelVisible && (center.jobs.first?.snapshot?.completedBytes ?? 0) > 0 }
@@ -182,14 +182,14 @@ enum DebugProgressHarness {
         let cancelled = await cancelTask.value
         await wait(5) { center.jobs.isEmpty }
         await pause(0.5)
-        check("취소 시 롤백", !cancelled && contents(target) == before && contents(big[0].deletingLastPathComponent()).count == big.count,
-              "취소 전 \(progressed) B 복사, 대상 \(contents(target))")
-        check("기다리던 휴지통 작업 취소", trashable.allSatisfy { fm.fileExists(atPath: $0.path) })
-        check("취소는 오류 알림 없음", !alertShown)
-        check("취소 후 창 닫힘", !center.isPanelVisible)
+        check("Cancel rolls back", !cancelled && contents(target) == before && contents(big[0].deletingLastPathComponent()).count == big.count,
+              "\(progressed) B copied before cancel, target \(contents(target))")
+        check("Waiting Trash operation canceled", trashable.allSatisfy { fm.fileExists(atPath: $0.path) })
+        check("Cancel shows no error alert", !alertShown)
+        check("Window closes after cancel", !center.isPanelVisible)
 
-        // 4. 여러 작업이 큐에 있으면 한 창에 쌓인다.
-        let second = work.appendingPathComponent("대상 2", isDirectory: true)
+        // 4. Several queued operations stack in one window.
+        let second = work.appendingPathComponent("Target 2", isDirectory: true)
         try? fm.createDirectory(at: second, withIntermediateDirectories: true)
         let queued = [
             Task { await browser.performTransfer(Array(big.prefix(3)), to: target, move: false) },
@@ -199,11 +199,11 @@ enum DebugProgressHarness {
         await wait(10) { center.isPanelVisible }
         await pause(0.3)
         let rows = center.debugPanel?.debugRows.count ?? 0
-        check("큐 여러 개 표시", center.jobs.count == 3 && rows == 3, "작업 \(center.jobs.count)개, 줄 \(rows)개")
+        check("Several queued operations shown", center.jobs.count == 3 && rows == 3, "\(center.jobs.count) jobs, \(rows) rows")
         let stackRows = center.debugPanel?.debugRows ?? []
         let heights = stackRows.map { $0.frame.height }
-        check("대기 줄은 실행 줄보다 낮음", heights.count == 3 && heights[1] < heights[0] - 20 && heights[2] < heights[0] - 20,
-              "높이 \(heights.map { Int($0) })")
+        check("Waiting rows shorter than running row", heights.count == 3 && heights[1] < heights[0] - 20 && heights[2] < heights[0] - 20,
+              "heights \(heights.map { Int($0) })")
         capture(center.panelWindow, folder.appendingPathComponent("progress-queue-light.png"))
         NSApp.appearance = NSAppearance(named: .darkAqua)
         await pause(0.4)
@@ -211,32 +211,32 @@ enum DebugProgressHarness {
         NSApp.appearance = NSAppearance(named: .aqua)
         for task in queued { _ = await task.value }
         await wait(10) { center.jobs.isEmpty }
-        check("큐 작업 모두 완료", contents(target).count == 3 && contents(second).count == 3
+        check("All queued operations done", contents(target).count == 3 && contents(second).count == 3
               && !trashable.contains { fm.fileExists(atPath: $0.path) })
         for name in contents(target) { try? fm.removeItem(at: target.appendingPathComponent(name)) }
 
-        // 5. 마지막 탐색기 창을 닫아도 진행 창은 남고, 작업이 끝나면 앱이 종료한다 (R1).
+        // 5. Closing the last Explorer window keeps the progress window, and the app quits when the work ends (R1).
         let lastTask = Task { await browser.performTransfer(big, to: target, move: false) }
         await wait(10) { center.isPanelVisible }
         for window in NSApp.windows where window.browserTabs != nil { window.close() }
         await pause(0.5)
         let browsersLeft = NSApp.windows.filter { $0.isVisible && $0.browserTabs != nil }.count
-        check("마지막 창을 닫아도 진행 창 유지", browsersLeft == 0 && center.isPanelVisible && !center.jobs.isEmpty,
-              "탐색기 창 \(browsersLeft)개")
-        check("진행 창에 종료 예정 표시", center.quitsWhenDone)
+        check("Progress window stays after last window closes", browsersLeft == 0 && center.isPanelVisible && !center.jobs.isEmpty,
+              "\(browsersLeft) Explorer windows")
+        check("Progress window shows quit when done", center.quitsWhenDone)
         capture(center.panelWindow, folder.appendingPathComponent("progress-quit-light.png"))
-        // 닫은 창을 창 메뉴로 다시 띄운다. 탐색기 창이 없어도 된다.
+        // Reopen the closed window from the Window menu. Works without an Explorer window.
         center.panelWindow?.performClose(nil)
         await pause(0.6)
         let hidden = !center.isPanelVisible
         if let item = menuItem { NSApp.sendAction(item.action!, to: item.target, from: item) }
         let reopened = center.panelWindow?.frame.height ?? 0
-        check("닫은 진행 창을 메뉴로 다시 표시", hidden && center.isPanelVisible && reopened > 100,
-              "창 높이 \(Int(reopened))")
+        check("Closed progress window reopens from menu", hidden && center.isPanelVisible && reopened > 100,
+              "window height \(Int(reopened))")
         log("summary failures=\(failures)")
         log("waiting for app to quit after last job")
         _ = await lastTask.value
-        // 앱이 스스로 종료하지 않으면 여기까지 온다.
+        // Reached only if the app does not quit on its own.
         await pause(3)
         log("FAIL app did not quit after last job")
         NSApp.terminate(nil)
@@ -244,29 +244,29 @@ enum DebugProgressHarness {
 
     private final class Flag: @unchecked Sendable { var value = false }
 
-    /// 충돌 질문이 떠 있는 동안 진행률 창에서 취소하면 질문이 닫히고 뒤 작업이 이어지는지 본다 (P-M1).
-    /// 시트로 묻는 경우와, 붙일 창이 없어 독립 모달로 묻는 경우를 모두 본다.
+    /// Checks that canceling in the progress window while a conflict question is up closes the question and later work continues (P-M1).
+    /// Covers both asking in a sheet and asking in a standalone modal when there is no window to attach to.
     private static func conflictCancelScenes(browser: BrowserViewController, window: NSWindow, work: URL) async {
         let fm = FileManager.default
         for modal in [false, true] {
-            let label = modal ? "모달" : "시트"
-            let root = work.appendingPathComponent("충돌 \(label)", isDirectory: true)
-            let source = root.appendingPathComponent("원본", isDirectory: true)
-            let destination = root.appendingPathComponent("대상", isDirectory: true)
+            let label = modal ? "Modal" : "Sheet"
+            let root = work.appendingPathComponent("Conflict \(label)", isDirectory: true)
+            let source = root.appendingPathComponent("Source", isDirectory: true)
+            let destination = root.appendingPathComponent("Target", isDirectory: true)
             try? fm.createDirectory(at: source, withIntermediateDirectories: true)
             try? fm.createDirectory(at: destination, withIntermediateDirectories: true)
-            let src = source.appendingPathComponent("같은 이름.txt")
-            let dst = destination.appendingPathComponent("같은 이름.txt")
-            try? Data("원본".utf8).write(to: src)
-            try? Data("대상".utf8).write(to: dst)
+            let src = source.appendingPathComponent("Same name.txt")
+            let dst = destination.appendingPathComponent("Same name.txt")
+            try? Data("source".utf8).write(to: src)
+            try? Data("target".utf8).write(to: dst)
 
-            // 모달 경우는 탐색기 창에 다른 시트를 먼저 붙여 질문을 붙일 창이 없게 한다.
+            // For the modal case, attach another sheet to the Explorer window first so the question has no window to attach to.
             let blocker = NSAlert()
-            blocker.messageText = "하네스가 붙인 시트"
+            blocker.messageText = "Sheet attached by the harness"
             if modal { blocker.beginSheetModal(for: window) { _ in } }
 
-            // 질문이 뜨면 진행률 창을 띄우고 그 줄의 취소 단추를 누른다.
-            // 독립 모달이 도는 동안에는 이 Task 가 돌지 않으므로 공통 모드 타이머로 한다.
+            // When the question appears, show the progress window and press that row's cancel button.
+            // This Task does not run while a standalone modal runs, so use a common-modes timer.
             let questionShown = Flag(), fired = Flag()
             let timer = Timer(timeInterval: 0.1, repeats: true) { timer in
                 MainActor.assumeIsolated {
@@ -289,23 +289,23 @@ enum DebugProgressHarness {
             let asked = await wait(5) { fired.value }
             timer.invalidate()
             Task {
-                _ = await browser.runOperation { try FileOperations.createFile(in: root, baseName: "뒤 작업.txt") }
+                _ = await browser.runOperation { try FileOperations.createFile(in: root, baseName: "Later work.txt") }
                 follow.value = true
             }
             let finished = await wait(3) { done.value && follow.value }
             if modal, let sheet = window.attachedSheet { window.endSheet(sheet) }
             let questionGone = modal ? NSApp.modalWindow == nil : window.attachedSheet == nil
-            check("\(label) 질문 중 진행률 취소", asked && questionShown.value && questionGone && finished
+            check("\(label) progress cancel during question", asked && questionShown.value && questionGone && finished
                   && browser.state.operations.pendingCount == 0 && center.jobs.isEmpty,
-                  "질문 \(questionShown.value) 닫힘 \(questionGone) 이동 끝 \(done.value) 뒤 작업 \(follow.value) "
-                  + "대기 \(browser.state.operations.pendingCount) 작업 \(center.jobs.count)")
-            let srcText = (try? String(contentsOf: src)) ?? "없음"
-            let dstText = (try? String(contentsOf: dst)) ?? "없음"
-            check("\(label) 취소 후 원본·대상 보존", srcText == "원본" && dstText == "대상"
-                  && fm.fileExists(atPath: root.appendingPathComponent("뒤 작업.txt").path),
-                  "원본 \(srcText) 대상 \(dstText)")
-            check("\(label) 취소는 오류 알림 없음", !alertShown)
-            // 질문이 남았으면 다음 장면을 위해 닫는다.
+                  "question \(questionShown.value) closed \(questionGone) move done \(done.value) later work \(follow.value) "
+                  + "waiting \(browser.state.operations.pendingCount) jobs \(center.jobs.count)")
+            let srcText = (try? String(contentsOf: src)) ?? "missing"
+            let dstText = (try? String(contentsOf: dst)) ?? "missing"
+            check("\(label) source and target kept after cancel", srcText == "source" && dstText == "target"
+                  && fm.fileExists(atPath: root.appendingPathComponent("Later work.txt").path),
+                  "source \(srcText) target \(dstText)")
+            check("\(label) cancel shows no error alert", !alertShown)
+            // If the question is still up, close it for the next scene.
             for _ in 0..<5 where !(done.value && follow.value) {
                 if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
                 if NSApp.modalWindow != nil { NSApp.stopModal(withCode: .cancel) }
@@ -314,7 +314,7 @@ enum DebugProgressHarness {
         }
     }
 
-    /// 작업 80개가 쌓였을 때 창 높이와 메인 스레드 동기 작업 시간을 잰다 (P-M2).
+    /// Measures window height and synchronous main thread time with 80 queued operations (P-M2).
     private static func queueLoadScene() async {
         let url = URL(fileURLWithPath: "/tmp/harness-a")
         let snapshot = OperationProgressSnapshot(totalItems: 10, completedItems: 3, totalBytes: 1000,
@@ -332,14 +332,14 @@ enum DebugProgressHarness {
             document.scroll(NSPoint(x: 0, y: document.frame.height - visible))
             let bottom = scroll.contentView.bounds.maxY
             let lastRow = center.debugPanel?.debugRows.last.map { $0.convert($0.bounds, to: document).maxY } ?? 0
-            check("80개 작업 줄 목록 스크롤", document.frame.height > visible && abs(bottom - lastRow) < 1,
-                  "목록 \(Int(document.frame.height)) 보임 \(Int(visible)) 끝 \(Int(bottom)) 마지막 줄 \(Int(lastRow))")
+            check("80-operation row list scrolls", document.frame.height > visible && abs(bottom - lastRow) < 1,
+                  "list \(Int(document.frame.height)) visible \(Int(visible)) end \(Int(bottom)) last row \(Int(lastRow))")
             document.scroll(.zero)
         }
         capture(center.panelWindow, URL(fileURLWithPath: logURL!.deletingLastPathComponent().path)
             .appendingPathComponent("progress-queue80.png"))
 
-        // 맨 앞 작업의 진행 값이 100번 들어올 때.
+        // When the first operation's progress value arrives 100 times.
         t0 = ProcessInfo.processInfo.systemUptime
         for step in 0..<100 {
             var next = snapshot
@@ -348,12 +348,12 @@ enum DebugProgressHarness {
         }
         center.debugPanel?.debugFlushResize()
         let deliverSeconds = ProcessInfo.processInfo.systemUptime - t0
-        // 0.25초 타이머 한 번.
+        // One 0.25 s timer tick.
         t0 = ProcessInfo.processInfo.systemUptime
         center.debugTick()
         let tickSeconds = ProcessInfo.processInfo.systemUptime - t0
 
-        // 리뷰와 같은 부하: 줄마다 차례로 시작·취소·끝.
+        // Same load as in the review: each row starts, cancels and ends in turn.
         t0 = ProcessInfo.processInfo.systemUptime
         for job in jobs { job.begin(); job.cancel(); job.finish() }
         center.debugPanel?.debugFlushResize()
@@ -361,8 +361,8 @@ enum DebugProgressHarness {
         await wait(3) { center.jobs.isEmpty && !center.isPanelVisible }
         log(String(format: "MEASURE queue80 height=%.0f screen=%.0f track+show=%.4fs deliver100=%.4fs tick=%.4fs cycle80=%.4fs",
                    height, screen, trackSeconds, deliverSeconds, tickSeconds, cycleSeconds))
-        check("80개 작업 창 높이 제한", height <= 520 && height < screen, "높이 \(Int(height))")
-        check("80개 작업 정리 후 창 닫힘", center.jobs.isEmpty && !center.isPanelVisible)
+        check("80-operation window height capped", height <= 520 && height < screen, "height \(Int(height))")
+        check("80-operation window closes after cleanup", center.jobs.isEmpty && !center.isPanelVisible)
     }
 
     private static var menuItem: NSMenuItem? {
@@ -380,7 +380,7 @@ enum DebugProgressHarness {
         menuItem.map { AppDelegate.shared.validateMenuItem($0) }
     }
 
-    /// 복제처럼 배치가 늘어 총량이 커져도 표시 퍼센트가 줄지 않는지 본다. 창은 띄우지 않는다.
+    /// Checks the shown percentage never drops when the total grows as batches are added, as in duplicating. Shows no window.
     private static func checkMonotonicPercent() {
         let job = center.track(.duplicate, sources: [URL(fileURLWithPath: "/tmp/a")])
         func snap(_ done: Int64, _ total: Int64) -> OperationProgressSnapshot {
@@ -393,7 +393,7 @@ enum DebugProgressHarness {
         job.debugApply(snap(300, 400))
         let later = job.shownFraction
         job.finish()
-        check("총량이 늘어도 퍼센트 단조 증가", first == 0.5 && afterGrow == 0.5 && later == 0.75,
+        check("Percentage rises monotonically as total grows", first == 0.5 && afterGrow == 0.5 && later == 0.75,
               "\(first) → \(afterGrow) → \(later)")
     }
 

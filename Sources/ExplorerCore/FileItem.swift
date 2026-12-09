@@ -1,23 +1,23 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// 목록에 표시되는 파일/폴더 한 항목.
+/// One file or folder shown in the list.
 public struct FileItem: Hashable, Identifiable, Sendable {
     public var id: URL { url }
     public let url: URL
     public let name: String
     public let isDirectory: Bool
-    /// .app 같은 번들. 탐색기에서는 파일처럼 취급한다(더블클릭 시 실행).
+    /// A bundle such as .app. Explorer treats it like a file (double-click runs it).
     public let isPackage: Bool
     public let isHidden: Bool
     public let isSymlink: Bool
-    /// 파일 크기(바이트). 폴더는 nil.
+    /// File size in bytes. nil for folders.
     public let size: Int64?
     public let dateModified: Date?
     public let dateCreated: Date?
-    /// "파일 폴더", "PNG 파일", "텍스트 문서" 같은 Windows 식 형식 설명.
+    /// Windows-style type description such as "File folder", "PNG File" or "Text Document".
     public let typeDescription: String
-    /// 소문자 확장자, 없으면 "".
+    /// Lowercase extension, or "" if there is none.
     public let fileExtension: String
 
     public init(url: URL, name: String, isDirectory: Bool, isPackage: Bool, isHidden: Bool,
@@ -29,10 +29,10 @@ public struct FileItem: Hashable, Identifiable, Sendable {
         self.typeDescription = typeDescription; self.fileExtension = fileExtension
     }
 
-    /// 폴더처럼 들어갈 수 있는 항목인가 (디렉터리이면서 패키지가 아님).
+    /// Whether the item can be entered like a folder (a directory that is not a package).
     public var isNavigable: Bool { isDirectory && !isPackage }
 
-    /// 디스크에서 메타데이터를 읽어 만든다. 심볼릭 링크는 대상의 종류를 따른다.
+    /// Builds the item from metadata on disk. Symbolic links take the kind of their target.
     public static func load(_ url: URL) throws -> FileItem {
         let url = url.standardizedFileURL
         let own = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isHiddenKey])
@@ -51,23 +51,23 @@ public struct FileItem: Hashable, Identifiable, Sendable {
             isSymlink: own.isSymbolicLink == true,
             size: directory ? nil : values.fileSize.map(Int64.init),
             dateModified: values.contentModificationDate, dateCreated: values.creationDate,
-            typeDescription: directory && !package ? CL("파일 폴더") : (type?.localizedDescription ?? CL("파일")),
+            typeDescription: directory && !package ? CL("File folder") : (type?.localizedDescription ?? CL("File")),
             fileExtension: ext
         )
     }
 }
 
 extension FileItem {
-    /// 같은 경로의 새 URL. resourceValues 로 읽은 값은 URL 객체에 캐시로 붙어 항목마다 약 0.75 KB 를 차지한다.
-    /// 필요한 값은 이미 FileItem 에 옮겼으니 캐시 없는 URL 을 들고 있는다 (2만 개 폴더에서 약 15 MB).
+    /// A fresh URL for the same path. Values read with resourceValues stay cached on the URL object, about 0.75 KB per item.
+    /// The values needed are already copied into FileItem, so keep a URL without the cache (about 15 MB in a 20,000-item folder).
     static func uncached(_ url: URL) -> URL {
         URL(fileURLWithPath: url.path, isDirectory: url.hasDirectoryPath)
     }
 }
 
 public enum DirectoryLister {
-    /// 폴더의 직속 항목. showHidden=false 면 숨김(점 파일, hidden 플래그) 제외.
-    /// 링크로 연 폴더는 대상 폴더를 읽되, 항목 경로는 링크 경로 아래에 둔다(주소 표시줄이 링크 경로를 유지).
+    /// Direct children of a folder. With showHidden=false, hidden items (dot files, the hidden flag) are left out.
+    /// A folder opened through a link reads the target folder but keeps item paths under the link path (the address bar keeps the link path).
     public static func contents(of url: URL, showHidden: Bool) throws -> [FileItem] {
         let location = SymlinkLocation(url)
         let urls = try FileManager.default.contentsOfDirectory(
@@ -79,8 +79,8 @@ public enum DirectoryLister {
     }
 }
 
-/// contentsOfDirectory(at:) 와 enumerator(at:) 는 마지막 경로 요소가 폴더 링크이면
-/// 따라가지 않는다(ENOTDIR 또는 빈 결과). 대상 경로로 읽고, 결과를 원래 경로로 되돌린다.
+/// contentsOfDirectory(at:) and enumerator(at:) do not follow a folder link in the last path component
+/// (ENOTDIR or an empty result). Read the target path, then map the results back to the original path.
 struct SymlinkLocation {
     let requested: URL
     let resolved: URL
@@ -90,15 +90,15 @@ struct SymlinkLocation {
         resolved = Self.resolve(requested)
     }
 
-    /// 링크를 끝까지 따라간 실제 경로. 대상이 없거나 순환이면 원래 URL.
-    /// resolvingSymlinksInPath 는 /private 를 떼어 /tmp, /var, /etc 같은 링크로 되돌려 놓으므로 쓰지 않는다.
+    /// The real path after following every link. The original URL if the target is missing or the links loop.
+    /// resolvingSymlinksInPath strips /private and turns paths back into links such as /tmp, /var and /etc, so it is not used.
     static func resolve(_ url: URL) -> URL {
         guard let pointer = realpath(url.path, nil) else { return url }
         defer { free(pointer) }
         return URL(fileURLWithPath: String(cString: pointer))
     }
 
-    /// resolved 아래의 URL 을 requested 아래의 같은 상대 경로로 바꾼다.
+    /// Maps a URL under resolved to the same relative path under requested.
     func mapped(_ url: URL) -> URL {
         guard requested.path != resolved.path else { return url }
         let base = resolved.path == "/" ? "/" : resolved.path + "/"

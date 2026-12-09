@@ -12,10 +12,10 @@ final class SupportValueTests: XCTestCase {
     }
 
     func testHumanSizeNeverShowsFourDigitsAboveBytesAndTruncates() {
-        // 1000 KB 부터는 MB 로 올린다.
+        // From 1000 KB on, step up to MB.
         XCTAssertEqual(SizeFormatter.humanSize(1000 * 1024), "0.97 MB")
         XCTAssertEqual(SizeFormatter.humanSize(999 * 1024), "999 KB")
-        // 반올림하면 "1000 KB" 가 될 값도 999 에서 멈춘다.
+        // Values that would round to "1000 KB" stop at 999.
         XCTAssertEqual(SizeFormatter.humanSize(999 * 1024 + 1023), "999 KB")
         XCTAssertEqual(SizeFormatter.humanSize(2047), "1.99 KB")
         XCTAssertEqual(SizeFormatter.humanSize(1_073_741_823), "0.99 GB")

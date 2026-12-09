@@ -2,9 +2,9 @@ import AppKit
 
 #if DEBUG
 
-/// 화면 확인용 스냅숏. 디버그 빌드에만 들어간다. 환경 변수 EXPLORER_SNAPSHOT_DIR 이 있을 때만 돈다.
-/// 첫 창으로 정해진 장면(자세히·아이콘·내 Mac·빈 폴더)을 라이트/다크로 차례로 띄우고 탭 넘침도 한 장 뜨고
-/// NSView.cacheDisplay 로 창 내용을 PNG 로 남긴 뒤 종료한다. 화면 녹화 권한이 없어도 된다.
+/// Snapshots for checking the UI. Only in debug builds, and only runs when EXPLORER_SNAPSHOT_DIR is set.
+/// Shows set scenes (details, icons, This Mac, empty folder) in the first window in light and dark in turn, captures one with overflowing tabs,
+/// saves the window contents to PNG with NSView.cacheDisplay, then quits. Screen Recording permission is not needed.
 @MainActor
 enum DebugSnapshot {
     static var isRequested: Bool { ProcessInfo.processInfo.environment["EXPLORER_SNAPSHOT_DIR"] != nil }
@@ -19,8 +19,8 @@ enum DebugSnapshot {
         }
     }
 
-    /// 소개용 데모 장면. 번호 붙은 PNG 를 남기고, 장면 설명은 파일 이름 뒤에 붙인다.
-    /// EXPLORER_DEMO=1 과 EXPLORER_SNAPSHOT_DIR 를 함께 준다. 시작 폴더에는 하위 폴더와 파일이 있어야 한다.
+    /// Demo scenes for introductions. Saves numbered PNGs with the scene description after the file name.
+    /// Give EXPLORER_DEMO=1 together with EXPLORER_SNAPSHOT_DIR. The start folder must contain subfolders and files.
     private static func runDemo(into folder: URL) async {
         await pause(1.2)
         guard let window = NSApp.windows.first(where: { $0.browserTabs != nil }),
@@ -32,7 +32,7 @@ enum DebugSnapshot {
             step += 1
             capture(window, folder.appendingPathComponent(String(format: "%02d-%@.png", step, name)))
         }
-        // 표본 폴더의 파일 형식이 바뀌어도 되도록 확장자 없이 이름을 맞춘다.
+        // Match names without extensions so it still works if the sample folder's file types change.
         func select(_ names: [String]) {
             let stems = Set(names.map { ($0 as NSString).deletingPathExtension })
             let indexes = IndexSet(browser.fileList.items.enumerated()
@@ -95,7 +95,7 @@ enum DebugSnapshot {
         let folders = first.fileList.items.filter(\.isNavigable).map(\.url)
         let fm = FileManager.default
         let emptyFolder = folders.first { ((try? fm.contentsOfDirectory(atPath: $0.path)) ?? ["x"]).isEmpty }
-        // 두 번째 탭을 열었다가 첫 탭으로 돌아온다. 탭 줄에 탭이 둘 보인다.
+        // Open a second tab, then come back to the first. The tab strip shows two tabs.
         AppDelegate.shared.openTab(in: window, at: folders.first ?? start)
         await pause()
         tabs.select(0)
@@ -127,7 +127,7 @@ enum DebugSnapshot {
             }
         }
 
-        // 탭이 넘칠 때의 좌우 화살표.
+        // Left and right arrows when tabs overflow.
         NSApp.appearance = NSAppearance(named: .aqua)
         for _ in 0..<14 { AppDelegate.shared.openTab(in: window, at: start) }
         await pause()
@@ -135,11 +135,11 @@ enum DebugSnapshot {
     }
 
     private static func capture(_ window: NSWindow, _ url: URL) {
-        // 제목 표시줄의 신호등 버튼까지 담도록 테마 프레임을 뜬다.
+        // Capture the theme frame so the title bar's traffic lights are included.
         guard let root = window.contentView?.superview ?? window.contentView,
               let rep = root.bitmapImageRepForCachingDisplay(in: root.bounds) else { return }
         root.cacheDisplay(in: root.bounds, to: rep)
-        // 테마 프레임에서 뜨면 NSTableView 의 행과 머리글이 빠진다. 보이는 표·머리글·안내 문구는 따로 떠서 제자리에 겹친다.
+        // Capturing the theme frame leaves out NSTableView rows and headers. Capture the visible table, header and notice separately and overlay them in place.
         if let list = window.activeBrowser?.fileList, !list.tableView.isHiddenOrHasHiddenAncestor,
            let clip = list.tableView.enclosingScrollView?.contentView, let context = NSGraphicsContext(bitmapImageRep: rep) {
             var parts: [(NSView, NSRect, NSView)] = [(list.tableView, clip.documentVisibleRect, clip)]
@@ -157,7 +157,7 @@ enum DebugSnapshot {
                     : target
                 part.draw(in: rect)
             }
-            // 안내 문구는 바탕 없이 글자만 다시 그린다.
+            // Redraw only the notice text, without its background.
             let label = list.messageLabel
             if !label.isHidden {
                 let target = root.convert(label.frame, from: label.superview)

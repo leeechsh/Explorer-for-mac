@@ -1,7 +1,7 @@
 import AppKit
 import ExplorerCore
 
-/// F10 드래그 앤 드롭. 같은 볼륨은 이동, 다른 볼륨은 복사, ⌥ 를 누르면 복사.
+/// F10 drag and drop. Same volume moves, another volume copies, holding ⌥ copies.
 @MainActor
 enum DragPolicy {
     static func fileURLs(from pasteboard: NSPasteboard) -> [URL] {
@@ -11,7 +11,7 @@ enum DragPolicy {
     static func operation(for info: NSDraggingInfo, urls: [URL], destination: URL) -> NSDragOperation {
         guard !urls.isEmpty else { return [] }
         let destKey = Location.key(destination)
-        // 자기 자신 위에는 놓을 수 없다.
+        // Cannot drop onto itself.
         if urls.contains(where: { Location.key($0) == destKey }) { return [] }
         let mask = info.draggingSourceOperationMask
         let canMove = mask.contains(.move) || mask.contains(.generic)
@@ -32,7 +32,7 @@ extension FileListController {
         return delegate?.fileListDropDestination()
     }
 
-    // MARK: 자세히 보기
+    // MARK: Details view
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> NSPasteboardWriting? {
         row < items.count ? items[row].url as NSURL : nil
@@ -56,7 +56,7 @@ extension FileListController {
         return delegate?.fileListDrop(urls, onto: destination, operation: operation) ?? false
     }
 
-    // MARK: 아이콘 보기
+    // MARK: Icon views
 
     func collectionView(_ collectionView: NSCollectionView, canDragItemsAt indexPaths: Set<IndexPath>,
                         with event: NSEvent) -> Bool { true }

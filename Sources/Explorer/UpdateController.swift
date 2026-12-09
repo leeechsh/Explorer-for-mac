@@ -1,9 +1,9 @@
 import AppKit
 import ExplorerCore
 
-/// 새 버전 알림. 하루 한 번 GitHub 최신 릴리스를 확인하고, 새 버전이 있으면 알린다.
-/// 릴리스에 이 Mac 용 zip 과 체크섬이 있고 앱 위치에 쓸 수 있으면 받아서 바꿔 끼우고 다시 연다 (Updater).
-/// 그럴 수 없으면 릴리스 페이지를 연다.
+/// New version notice. Checks the latest GitHub release once a day and tells the user about a new version.
+/// If the release has a zip and checksum for this Mac and the app location is writable, downloads it, swaps it in and reopens (Updater).
+/// Otherwise opens the release page.
 @MainActor
 final class UpdateController: NSObject {
     static let shared = UpdateController()
@@ -15,9 +15,9 @@ final class UpdateController: NSObject {
         static let skipped = "updateSkippedVersion"
     }
     private var isChecking = false
-    /// 진행 중인 업데이트. 끝날 때까지 붙잡아 둔다.
+    /// The update in progress, held until it ends.
     private var updater: Updater?
-    /// 파일 작업 중이거나 다른 대화상자가 떠 있어 미뤄 둔 알림.
+    /// Notice deferred because a file operation was running or another dialog was up.
     private var pending: (release: UpdateCheck.Release, current: String)?
 
     var checksAutomatically: Bool {
@@ -29,10 +29,10 @@ final class UpdateController: NSObject {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
-    /// 앱 시작 때 부른다. 꺼져 있거나 하루가 안 지났으면 아무것도 하지 않는다.
+    /// Called at app launch. Does nothing if turned off or if a day has not passed.
     func checkInBackgroundIfDue() {
         #if DEBUG
-        // 확인용: EXPLORER_UPDATE_NOW 가 있으면 묻지 않고 최신 릴리스로 바로 업데이트한다 (디버그 빌드만).
+        // For checking: with EXPLORER_UPDATE_NOW set, update straight to the latest release without asking (debug builds only).
         if ProcessInfo.processInfo.environment["EXPLORER_UPDATE_NOW"] != nil {
             Task { @MainActor in
                 guard let release = await UpdateCheck.fetchLatest(currentVersion: currentVersion),
@@ -70,20 +70,20 @@ final class UpdateController: NSObject {
 
     private func present(_ release: UpdateCheck.Release?, current: String, userInitiated: Bool) {
         guard let release else {
-            // 자동 확인이 실패하면 조용히 넘어간다. 다음 실행 때 다시 확인한다.
-            if userInitiated { inform(L("업데이트를 확인할 수 없습니다."), L("인터넷 연결을 확인한 뒤 다시 시도하세요.")) }
+            // If an automatic check fails, move on quietly. The next launch checks again.
+            if userInitiated { inform(L("Can’t check for updates."), L("Check your internet connection and try again.")) }
             return
         }
         guard UpdateCheck.isNewer(release.version, than: current) else {
-            if userInitiated { inform(L("최신 버전을 사용하고 있습니다."), L("탐색기 %@ 이(가) 최신 버전입니다.", current)) }
+            if userInitiated { inform(L("You’re up to date."), L("Explorer %@ is the latest version.", current)) }
             return
         }
         if !userInitiated {
-            // 기다리는 사이 자동 확인을 껐으면 알리지 않는다.
+            // If automatic checks were turned off while waiting, don't notify.
             guard checksAutomatically else { return }
-            // 건너뛴 버전은 자동 확인에서만 숨긴다. 직접 확인하면 다시 보여 준다.
+            // Skipped versions are hidden only from automatic checks. A manual check shows them again.
             if defaults.string(forKey: Key.skipped) == release.version { return }
-            // 파일 작업 중에 모달 알림을 띄우면 진행률 창의 취소나 충돌 질문에 답할 수 없다. 끝난 뒤에 보인다.
+            // A modal alert during a file operation would block canceling in the progress window and answering conflict questions. Show it after.
             if AppState.shared.operations.isBusy || NSApp.modalWindow != nil {
                 pending = (release, current)
                 return
@@ -92,7 +92,7 @@ final class UpdateController: NSObject {
         offer(release, current: current)
     }
 
-    /// 파일 작업이 끝났을 때 부른다. 미뤄 둔 알림이 있으면 지금 보인다.
+    /// Called when file operations finish. Shows a deferred notice now, if any.
     func showPendingIfAny() {
         guard let pending, checksAutomatically, !AppState.shared.operations.isBusy, NSApp.modalWindow == nil else { return }
         self.pending = nil
@@ -102,13 +102,13 @@ final class UpdateController: NSObject {
     private func offer(_ release: UpdateCheck.Release, current: String) {
         let installer = UpdateCheck.canReplaceApp(at: Bundle.main.bundlePath) ? Updater(release: release) : nil
         let alert = NSAlert()
-        alert.messageText = L("새 버전의 탐색기가 있습니다.")
-        var info = L("탐색기 %1$@ 을(를) 사용할 수 있습니다. 지금 버전은 %2$@ 입니다.", release.version, current)
-        if installer != nil { info += "\n\n" + L("업데이트한 뒤 탐색기가 다시 시작됩니다.") }
+        alert.messageText = L("A new version of Explorer is available.")
+        var info = L("Explorer %1$@ is available. You have %2$@.", release.version, current)
+        if installer != nil { info += "\n\n" + L("Explorer will relaunch after the update.") }
         alert.informativeText = info
-        alert.addButton(withTitle: installer != nil ? L("업데이트하고 다시 시작") : L("내려받기"))
-        alert.addButton(withTitle: L("나중에"))
-        alert.addButton(withTitle: L("이 버전 건너뛰기"))
+        alert.addButton(withTitle: installer != nil ? L("Install and Relaunch") : L("Download"))
+        alert.addButton(withTitle: L("Later"))
+        alert.addButton(withTitle: L("Skip This Version"))
         alert.buttons[1].keyEquivalent = "\u{1b}"
         NSApp.activate()
         switch alert.runModal() {
@@ -131,7 +131,7 @@ final class UpdateController: NSObject {
         let alert = NSAlert()
         alert.messageText = message
         alert.informativeText = detail
-        alert.addButton(withTitle: L("확인"))
+        alert.addButton(withTitle: L("OK"))
         alert.runModal()
     }
 }

@@ -2,13 +2,13 @@ import AppKit
 import ExplorerCore
 import Quartz
 
-/// V7 미리 보기 창 (QuickLook).
+/// V7 preview pane (QuickLook).
 @MainActor
 final class PreviewPane: FillView {
     private let previewView: QLPreviewView = QLPreviewView(frame: .zero, style: .normal)
-    private let placeholder = UI.label(L("미리 볼 파일을 선택하세요."), color: Theme.secondaryText)
-    /// 온라인 전용 파일은 미리 보기가 파일 전체를 내려받는다. 선택만으로 내려받지 않도록 버튼으로 묻는다.
-    private lazy var downloadButton = NSButton(title: L("다운로드하여 미리 보기"), target: self,
+    private let placeholder = UI.label(L("Select a file to preview."), color: Theme.secondaryText)
+    /// Previewing an online-only file downloads all of it. Ask with a button so selecting alone does not download.
+    private lazy var downloadButton = NSButton(title: L("Download and Preview"), target: self,
                                                action: #selector(downloadAndPreview(_:)))
     private var currentURL: URL?
 
@@ -42,7 +42,7 @@ final class PreviewPane: FillView {
             previewView.isHidden = true
             placeholder.isHidden = false
             downloadButton.isHidden = true
-            placeholder.stringValue = item == nil ? L("미리 볼 파일을 선택하세요.") : L("폴더는 미리 볼 수 없습니다.")
+            placeholder.stringValue = item == nil ? L("Select a file to preview.") : L("Folders can’t be previewed.")
             return
         }
         guard currentURL != item.url else { return }
@@ -51,7 +51,7 @@ final class PreviewPane: FillView {
             previewView.previewItem = nil
             previewView.isHidden = true
             placeholder.isHidden = false
-            placeholder.stringValue = L("이 파일은 온라인에서만 사용할 수 있습니다.")
+            placeholder.stringValue = L("This file is only available online.")
             downloadButton.isHidden = false
             return
         }

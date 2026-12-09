@@ -55,7 +55,7 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertEqual(intel.checksums.lastPathComponent, "SHA256SUMS.txt")
         XCTAssertNotNil(release.updateFiles())
         XCTAssertNil(release.updateFiles(arch: "ppc"))
-        // 체크섬 파일이 없는 릴리스(예전 릴리스)는 스스로 업데이트하지 않는다.
+        // Releases without a checksum file (older releases) don't update themselves.
         let old = UpdateCheck.Release(version: "1.5.0", pageURL: release.pageURL,
                                       assets: ["Explorer-1.5.0-arm64.zip": intel.archive])
         XCTAssertNil(old.updateFiles(arch: "arm64"))

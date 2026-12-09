@@ -3,12 +3,12 @@ import CryptoKit
 import ExplorerCore
 import Security
 
-/// GitHub 릴리스에서 이 Mac 에 맞는 zip 을 받아 앱을 바꿔 끼우고 다시 연다.
-/// 1. zip 과 SHA256SUMS.txt 를 받아 체크섬을 맞춰 본다.
-/// 2. 임시 폴더에 풀고, 번들 ID·버전·코드 서명을 확인한다. 지금 앱이 인증서로 서명돼 있으면
-///    새 앱도 같은 인증서로 서명돼 있어야 한다 (지금 앱의 지정 요구 사항을 만족해야 한다).
-/// 3. 앱이 끝나기를 기다렸다가 번들을 바꾸고 다시 여는 작은 셸 스크립트를 띄운 뒤 앱을 끝낸다.
-///    바꾸다 실패하면 원래 앱을 되돌려 놓는다.
+/// Downloads the zip for this Mac from a GitHub release, swaps the app and reopens it.
+/// 1. Downloads the zip and SHA256SUMS.txt and verifies the checksum.
+/// 2. Extracts it to a temporary folder and checks the bundle ID, version and code signature. If the current app is signed with a certificate,
+///    the new app must be signed with the same certificate (it must satisfy the current app's designated requirement).
+/// 3. Launches a small shell script that waits for the app to exit, swaps the bundle and reopens it, then quits the app.
+///    If the swap fails, the original app is put back.
 @MainActor
 final class Updater {
     enum Failure: LocalizedError {
@@ -20,9 +20,9 @@ final class Updater {
 
         var errorDescription: String? {
             switch self {
-            case .checksumMismatch: return L("내려받은 파일이 릴리스의 체크섬과 맞지 않습니다.")
-            case .invalidApp: return L("내려받은 앱이 올바르지 않습니다.")
-            case .differentSigner: return L("새 버전이 지금 앱과 같은 인증서로 서명되어 있지 않습니다.")
+            case .checksumMismatch: return L("The downloaded file doesn’t match the release checksum.")
+            case .invalidApp: return L("The downloaded app isn’t valid.")
+            case .differentSigner: return L("The new version isn’t signed with the same certificate as this app.")
             case .download(let error): return error.localizedDescription
             case .install(let message): return message
             }
@@ -33,7 +33,7 @@ final class Updater {
     private let files: (archive: URL, checksums: URL)
     private var task: Task<Void, Never>?
     private var panel: NSPanel?
-    /// 취소하거나 실패해 앱을 계속 쓰게 될 때 부른다.
+    /// Called when canceled or failed and the app keeps running.
     var onFinish: (() -> Void)?
 
     init?(release: UpdateCheck.Release) {
@@ -42,7 +42,7 @@ final class Updater {
         self.files = files
     }
 
-    /// 진행 창을 띄우고 업데이트를 시작한다. 실패하면 알리고 릴리스 페이지를 열 수 있게 한다.
+    /// Shows the progress window and starts the update. On failure, reports it and offers to open the release page.
     func start() {
         showPanel()
         task = Task { @MainActor [self] in
@@ -109,9 +109,9 @@ final class Updater {
         }
     }
 
-    /// 새 앱이 지금 앱의 지정 요구 사항(번들 ID 와 서명 인증서)을 만족하는가.
-    /// 지금 앱이 ad-hoc 서명이면 비교할 인증서가 없어 통과시킨다. 그 요구 사항은 바이너리 해시라
-    /// 어떤 새 버전도 만족할 수 없기 때문이다. 이 경우에도 체크섬과 codesign 확인은 이미 거쳤다.
+    /// Whether the new app satisfies the current app's designated requirement (bundle ID and signing certificate).
+    /// An ad hoc signed current app has no certificate to compare, so it passes: its requirement is a binary hash
+    /// that no new version could satisfy. The checksum and codesign checks have already run in this case too.
     nonisolated static func hasSameSigner(current: URL, new: URL) -> Bool {
         var currentCode: SecStaticCode?
         guard SecStaticCodeCreateWithPath(current as CFURL, [], &currentCode) == errSecSuccess,
@@ -134,7 +134,7 @@ final class Updater {
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// 외부 도구를 백그라운드에서 돌린다. 0 이 아닌 코드로 끝나면 오류다.
+    /// Runs an external tool in the background. A nonzero exit code is an error.
     private func run(_ tool: String, _ arguments: [String]) async throws {
         let status: Int32 = try await withCheckedThrowingContinuation { continuation in
             let process = Process()
@@ -146,11 +146,11 @@ final class Updater {
             do { try process.run() } catch { continuation.resume(throwing: error) }
         }
         guard status == 0 else {
-            throw Failure.install(L("업데이트를 설치할 수 없습니다.") + " (\((tool as NSString).lastPathComponent) \(status))")
+            throw Failure.install(L("The update couldn’t be installed.") + " (\((tool as NSString).lastPathComponent) \(status))")
         }
     }
 
-    /// 앱이 끝난 뒤 번들을 바꾸고 다시 여는 스크립트를 띄운다. 스크립트는 앱보다 오래 산다.
+    /// Launches the script that swaps the bundle and reopens the app after it exits. The script outlives the app.
     private func launchInstaller(newApp: URL, work: URL) throws {
         let target = Bundle.main.bundleURL.standardizedFileURL.path
         let script = work.appendingPathComponent("install.sh")
@@ -163,8 +163,8 @@ final class Updater {
         try process.run()
     }
 
-    /// $1 앱 PID, $2 바꿀 번들, $3 새 번들, $4 지울 작업 폴더.
-    /// 앱이 30초 안에 끝나지 않으면 아무것도 바꾸지 않는다. 새 번들을 넣지 못하면 원래 번들을 되돌린다.
+    /// $1 app PID, $2 bundle to replace, $3 new bundle, $4 work folder to delete.
+    /// If the app does not exit within 30 seconds, nothing changes. If the new bundle cannot be put in place, the original is restored.
     static let installScript = """
     #!/bin/sh
     pid="$1"; target="$2"; new="$3"; work="$4"
@@ -188,19 +188,19 @@ final class Updater {
     open "$target"
     """
 
-    // MARK: 진행 창
+    // MARK: Progress window
 
     private func showPanel() {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 120),
                             styleMask: [.titled], backing: .buffered, defer: false)
-        panel.title = L("업데이트를 내려받는 중…")
+        panel.title = L("Downloading Update…")
         panel.isReleasedWhenClosed = false
-        let label = UI.label(L("탐색기 %@ 을(를) 내려받고 확인하는 중입니다.", release.version), size: Theme.Font.body)
+        let label = UI.label(L("Downloading and checking Explorer %@.", release.version), size: Theme.Font.body)
         let bar = NSProgressIndicator()
         bar.isIndeterminate = true
         bar.style = .bar
         bar.startAnimation(nil)
-        let cancel = NSButton(title: L("취소"), target: self, action: #selector(cancel(_:)))
+        let cancel = NSButton(title: L("Cancel"), target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         let stack = NSStackView(views: [label, bar, cancel])
         stack.orientation = .vertical
@@ -229,10 +229,10 @@ final class Updater {
     private func fail(_ error: Error) {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = L("업데이트를 설치할 수 없습니다.")
+        alert.messageText = L("The update couldn’t be installed.")
         alert.informativeText = error.localizedDescription
-        alert.addButton(withTitle: L("릴리스 페이지 열기"))
-        alert.addButton(withTitle: L("확인"))
+        alert.addButton(withTitle: L("Open Release Page"))
+        alert.addButton(withTitle: L("OK"))
         if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(release.pageURL) }
     }
 }

@@ -1,7 +1,7 @@
 import AppKit
 import ExplorerCore
 
-/// N10 내 Mac 화면: "폴더"와 "장치 및 드라이브" 두 구역 (DESIGN 4장).
+/// N10 This Mac view: two sections, "Folders" and "Devices and drives" (DESIGN §4).
 @MainActor
 final class ThisMacView: NSView {
     var onOpen: ((URL) -> Void)?
@@ -10,9 +10,9 @@ final class ThisMacView: NSView {
     private let stack = NSStackView()
     private(set) var itemCount = 0
 
-    /// 내 Mac 아이콘. 탭, 주소 상자, 탐색 창이 함께 쓴다.
+    /// This Mac icon, shared by tabs, the address field and the navigation pane.
     static var computerIcon: NSImage {
-        let image = Theme.symbol(NavIcon.computer, L("내 Mac"), size: 13)
+        let image = Theme.symbol(NavIcon.computer, L("This Mac"), size: 13)
         return image.withSymbolConfiguration(.init(paletteColors: [Theme.accent])) ?? image
     }
 
@@ -48,20 +48,20 @@ final class ThisMacView: NSView {
         let volumes = VolumeLister.volumes()
         itemCount = folders.count + volumes.count
 
-        addSection(L("폴더 (%d)", folders.count))
+        addSection(L("Folders (%d)", folders.count))
         addRows(folders.map { folder in
             CardView(title: folder.title, subtitle: nil, icon: IconCache.shared.icon(for: folder.url, side: 40),
                      url: folder.url, volume: nil)
         })
         stack.setCustomSpacing(18, after: stack.arrangedSubviews.last ?? stack)
-        addSection(L("장치 및 드라이브 (%d)", volumes.count))
+        addSection(L("Devices and drives (%d)", volumes.count))
         addRows(volumes.map { volume in
             CardView(title: volume.name, subtitle: CapacityBar.caption(for: volume),
                      icon: IconCache.shared.icon(for: volume.url, side: 44), url: volume.url, volume: volume)
         })
     }
 
-    /// 구역 제목과 그 오른쪽으로 이어지는 구분선.
+    /// Section title with a divider running to its right.
     private func addSection(_ title: String) {
         let label = UI.label(title, size: Theme.Font.body, bold: true)
         let line = FillView(Theme.divider)
@@ -95,8 +95,8 @@ final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// 폴더·드라이브 카드. 마우스를 올리면 hoverFill, 클릭하면 연다.
-/// 드라이브 카드는 아이콘, 이름, 용량 막대, "N GB 중 M GB 사용 가능" (DESIGN 4장).
+/// Folder and drive cards. hoverFill on hover; clicking opens.
+/// Drive cards show the icon, name, capacity bar and "M GB free of N GB" (DESIGN §4).
 @MainActor
 final class CardView: NSView {
     var onOpen: ((URL) -> Void)?

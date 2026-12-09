@@ -1,7 +1,7 @@
 import AppKit
 import ExplorerCore
 
-/// F13 속성 창. 폴더 크기는 백그라운드에서 재귀 계산한다.
+/// F13 properties window. Folder size is computed recursively in the background.
 @MainActor
 final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
     private static var openControllers: [PropertiesWindowController] = []
@@ -16,8 +16,8 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
 
     private let urls: [URL]
     private let token = CancelToken()
-    private let sizeValue = UI.label(L("계산 중…"))
-    private let containsValue = UI.label(L("계산 중…"))
+    private let sizeValue = UI.label(L("Calculating…"))
+    private let containsValue = UI.label(L("Calculating…"))
 
     private init(urls: [URL]) {
         self.urls = urls
@@ -38,7 +38,7 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
         let items = urls.compactMap { try? FileItem.load($0) }
         let single = urls.count == 1 ? items.first : nil
         let title = single?.name ?? L(count: urls.count)
-        panel.title = L("%@ 속성", title)
+        panel.title = L("%@ Properties", title)
 
         let icon = NSImageView(image: IconCache.shared.icon(for: urls[0], side: 40))
         icon.translatesAutoresizingMaskIntoConstraints = false
@@ -51,23 +51,23 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
 
         var rows: [[NSView]] = [[icon, nameField]]
         let kinds = Set(items.map(\.typeDescription))
-        rows.append([caption(L("종류:")), value(kinds.count == 1 ? kinds.first! : L("여러 종류"))])
+        rows.append([caption(L("Type:")), value(kinds.count == 1 ? kinds.first! : L("Multiple types"))])
         let parents = Set(urls.map { $0.deletingLastPathComponent().path })
-        rows.append([caption(L("위치:")), value(parents.count == 1 ? parents.first! : L("여러 위치"), selectable: true)])
-        rows.append([caption(L("크기:")), sizeValue])
+        rows.append([caption(L("Location:")), value(parents.count == 1 ? parents.first! : L("Multiple locations"), selectable: true)])
+        rows.append([caption(L("Size:")), sizeValue])
         if items.contains(where: \.isNavigable) || urls.count > 1 {
-            rows.append([caption(L("내용:")), containsValue])
+            rows.append([caption(L("Contains:")), containsValue])
         }
         if let single {
-            rows.append([caption(L("만든 날짜:")), value(single.dateCreated.map { Formats.longDate.string(from: $0) } ?? "")])
-            rows.append([caption(L("수정한 날짜:")), value(single.dateModified.map { Formats.longDate.string(from: $0) } ?? "")])
+            rows.append([caption(L("Created:")), value(single.dateCreated.map { Formats.longDate.string(from: $0) } ?? "")])
+            rows.append([caption(L("Modified:")), value(single.dateModified.map { Formats.longDate.string(from: $0) } ?? "")])
             var attributes: [String] = []
-            if single.isHidden { attributes.append(L("숨김")) }
-            if single.isSymlink { attributes.append(L("바로 가기(심볼릭 링크)")) }
-            if !FileManager.default.isWritableFile(atPath: single.url.path) { attributes.append(L("읽기 전용")) }
-            if !attributes.isEmpty { rows.append([caption(L("특성:")), value(attributes.joined(separator: ", "))]) }
+            if single.isHidden { attributes.append(L("Hidden")) }
+            if single.isSymlink { attributes.append(L("Shortcut (symbolic link)")) }
+            if !FileManager.default.isWritableFile(atPath: single.url.path) { attributes.append(L("Read-only")) }
+            if !attributes.isEmpty { rows.append([caption(L("Attributes:")), value(attributes.joined(separator: ", "))]) }
             if let status = CloudStatusReader.status(of: single.url) {
-                rows.append([caption(L("상태:")), value(CloudStatusStyle.description(status))])
+                rows.append([caption(L("Status:")), value(CloudStatusStyle.description(status))])
             }
         }
 
@@ -80,7 +80,7 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
         grid.row(at: 0).bottomPadding = 8
         grid.translatesAutoresizingMaskIntoConstraints = false
 
-        let ok = NSButton(title: L("확인"), target: self, action: #selector(closeWindow(_:)))
+        let ok = NSButton(title: L("OK"), target: self, action: #selector(closeWindow(_:)))
         ok.keyEquivalent = "\r"
         ok.translatesAutoresizingMaskIntoConstraints = false
 
@@ -119,8 +119,8 @@ final class PropertiesWindowController: NSWindowController, NSWindowDelegate {
                 FolderSizeCalculator.stats(for: urls, isCancelled: { token.isCancelled })
             }.value
             guard let self, !token.isCancelled else { return }
-            self.sizeValue.stringValue = L("%1$@ (%2$@ 바이트)", Formats.humanSize(stats.totalBytes), Formats.bytes(stats.totalBytes))
-            self.containsValue.stringValue = L("파일 %1$@개, 폴더 %2$@개", Formats.bytes(Int64(stats.fileCount)), Formats.bytes(Int64(stats.folderCount)))
+            self.sizeValue.stringValue = L("%1$@ (%2$@ bytes)", Formats.humanSize(stats.totalBytes), Formats.bytes(stats.totalBytes))
+            self.containsValue.stringValue = L("Files: %1$@, folders: %2$@", Formats.bytes(Int64(stats.fileCount)), Formats.bytes(Int64(stats.folderCount)))
         }
     }
 

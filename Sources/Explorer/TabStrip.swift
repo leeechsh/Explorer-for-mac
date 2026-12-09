@@ -1,10 +1,10 @@
 import AppKit
 
-/// 제목 표시줄 자리의 탭 줄 (DESIGN 4장). 탭마다 폴더 아이콘, 이름, 닫기 버튼이 있고 끝에 "+" 버튼이 있다.
-/// 활성 탭은 아래 도구 영역과 같은 색으로 이어진다. 빈 곳을 끌면 창이 움직이고 두 번 누르면 확대/축소한다.
-/// 탭은 하위 뷰 없이 직접 그리고 누른 위치로 어느 부분인지 가린다.
-/// 탭이 많으면 최소 폭까지 줄이고, 그래도 넘치면 탭 영역만 가로로 스크롤한다. "+" 버튼은 오른쪽 끝에 고정하고
-/// 활성 탭은 항상 보이게 스크롤을 맞춘다 (RD-M2). 넘칠 때만 탭 영역 양끝에 좌우 화살표 버튼이 생긴다 (DESIGN 6장).
+/// Tab strip in place of the title bar (DESIGN §4). Each tab has a folder icon, name and close button, with a "+" button at the end.
+/// The active tab flows into the toolbar area below in the same color. Dragging empty space moves the window; double-clicking zooms it.
+/// Tabs are drawn directly without subviews, and the click position tells which part was hit.
+/// With many tabs, they shrink to a minimum width; if they still overflow, only the tab area scrolls horizontally. The "+" button stays at the right end,
+/// and scrolling keeps the active tab visible (RD-M2). Left and right arrow buttons appear at the tab area's ends only on overflow (DESIGN §6).
 @MainActor
 final class TabStripView: NSView {
     struct Tab {
@@ -13,19 +13,19 @@ final class TabStripView: NSView {
         var toolTip: String
     }
 
-    /// 탭 내용(아이콘·이름)의 세로 중심. 신호등 버튼도 이 높이에 맞춘다.
+    /// Vertical center of tab content (icon and name). The traffic lights align to this height too.
     static let tabCenterFromTop: CGFloat = 23
-    /// 신호등 버튼이 차지하는 왼쪽 폭.
+    /// Width the traffic lights take on the left.
     static let trafficLightInset: CGFloat = 84
     private static let tabTop: CGFloat = 6
-    /// Chrome·Safari 와 비슷하게 탭 하나가 너무 넓어지지 않게 한다.
+    /// Keeps a single tab from getting too wide, like Chrome and Safari.
     private static let maxTabWidth: CGFloat = 200
     private static let minTabWidth: CGFloat = 72
-    /// 활성 탭은 닫기 버튼이 늘 보이므로 이름이 몇 글자 보이도록 더 넓게 둔다.
+    /// The active tab always shows its close button, so it is wider to keep a few characters of the name visible.
     private static let minSelectedTabWidth: CGFloat = 120
     private static let plusWidth: CGFloat = 36
     private static let arrowWidth: CGFloat = 28
-    /// 마우스를 올린 탭의 면: 활성 탭 색(도구 영역)을 반쯤 비친다.
+    /// Fill of the hovered tab: the active tab color (toolbar area) at half strength.
     private static let hoverFill = Theme.dynamic(light: Theme.hex(0xF8F8FA).withAlphaComponent(0.55),
                                                  dark: Theme.hex(0x2A2A2C).withAlphaComponent(0.6))
 
@@ -42,53 +42,53 @@ final class TabStripView: NSView {
     private var hovered: Part = .none { didSet { if hovered != oldValue { needsDisplay = true } } }
     private var pressed: Part = .none { didSet { if pressed != oldValue { needsDisplay = true } } }
     private var accessibilityTabs: [TabAccessibilityElement] = []
-    /// 탭이 넘칠 때 탭 영역을 왼쪽으로 민 정도.
+    /// How far the tab area is pushed left when tabs overflow.
     private var scrollOffset: CGFloat = 0
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setAccessibilityElement(true)
         setAccessibilityRole(.tabGroup)
-        setAccessibilityLabel(L("탭"))
+        setAccessibilityLabel(L("Tabs"))
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
-    /// 제목 표시줄 영역(위쪽 약 28pt)은 창 서버가 직접 끌어 창을 옮긴다. AppKit 은 첫 응답자가 될 수 있고
-    /// mouseDown 을 직접 처리하며 mouseDownCanMoveWindow 가 false 인 뷰만 그 영역에서 빼 준다.
-    /// 그래서 첫 응답자가 될 수 있다고 답하되 실제로 되지는 않는다. 탭을 눌러도 입력 포커스는 목록에 남고
-    /// Tab 키 이동에서도 건너뛴다. 이것이 없으면 탭 위쪽을 잡고 끌 때 탭 대신 창이 움직였다.
+    /// The window server drags the title bar area (about the top 28 pt) itself to move the window. AppKit exempts only views that can become
+    /// first responder, handle mouseDown themselves and return false from mouseDownCanMoveWindow.
+    /// So this answers that it can become first responder but never actually does. Clicking a tab leaves input focus in the list,
+    /// and Tab key navigation skips it. Without this, grabbing the top of a tab and dragging moved the window instead of the tab.
     override var acceptsFirstResponder: Bool { true }
     override func becomeFirstResponder() -> Bool { false }
     override var canBecomeKeyView: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    // MARK: 배치
+    // MARK: Layout
 
-    /// "+" 버튼 자리를 뺀 폭. 화살표 버튼 자리는 빼기 전이다.
+    /// Width without the "+" button. The arrow buttons are not subtracted yet.
     private var stripWidth: CGFloat {
         max(0, bounds.width - leadingInset - Self.plusWidth - 16)
     }
 
-    /// 최소 폭으로 줄여도 탭이 다 들어가지 않는다. 이때만 좌우 화살표를 보인다.
+    /// Tabs do not fit even at minimum width. Only then are the left and right arrows shown.
     private var overflows: Bool {
         guard !tabs.isEmpty else { return false }
         return CGFloat(tabs.count - 1) * Self.minTabWidth + Self.minSelectedTabWidth > stripWidth
     }
 
-    /// 첫 탭이 시작하는 x. 넘치면 왼쪽 화살표 자리만큼 민다.
+    /// x where the first tab starts. On overflow, pushed right by the left arrow's width.
     private var tabsStart: CGFloat {
         leadingInset + (overflows ? Self.arrowWidth : 0)
     }
 
-    /// 탭을 놓을 수 있는 폭. "+" 버튼과 화살표 자리는 뺀다.
+    /// Width available for tabs, without the "+" button and arrows.
     private var availableWidth: CGFloat {
         max(0, stripWidth - (overflows ? Self.arrowWidth * 2 : 0))
     }
 
-    /// 비활성 탭 폭. 모든 탭이 같은 폭이지만 활성 탭이 최소 폭보다 좁아지면 활성 탭만 넓힌다.
+    /// Inactive tab width. All tabs share one width, but if the active tab would go below its minimum, only the active tab widens.
     private var tabWidth: CGFloat {
         guard !tabs.isEmpty else { return Self.maxTabWidth }
         let even = (availableWidth / CGFloat(tabs.count)).rounded(.down)
@@ -107,7 +107,7 @@ final class TabStripView: NSView {
         index == selectedIndex ? selectedTabWidth : tabWidth
     }
 
-    /// 스크롤 전 탭의 왼쪽 위치. 활성 탭 뒤의 탭은 넓어진 만큼 민다.
+    /// Left edge of a tab before scrolling. Tabs after the active tab shift by the extra width it took.
     private func tabStart(_ index: Int) -> CGFloat {
         CGFloat(index) * tabWidth + (index > selectedIndex ? selectedTabWidth - tabWidth : 0)
     }
@@ -120,7 +120,7 @@ final class TabStripView: NSView {
         max(0, totalTabsWidth - availableWidth)
     }
 
-    /// 탭이 보이는 영역. 넘치는 탭은 이 밖으로 잘린다. 활성 탭 아래 양끝의 휜 부분만큼 왼쪽을 더 둔다.
+    /// Area where tabs show. Overflowing tabs are clipped outside it. Extra room on the left for the curved feet under the active tab.
     private var tabArea: NSRect {
         NSRect(x: tabsStart - 10, y: 0, width: availableWidth + 16, height: bounds.height)
     }
@@ -178,7 +178,7 @@ final class TabStripView: NSView {
         layoutChanged()
     }
 
-    /// 폭이나 탭 수가 바뀌었다. 스크롤을 다시 맞추고 다시 그린다.
+    /// The width or tab count changed. Readjust scrolling and redraw.
     private func layoutChanged() {
         revealSelected()
         needsDisplay = true
@@ -186,7 +186,7 @@ final class TabStripView: NSView {
         updateAccessibility()
     }
 
-    /// 활성 탭이 탭 영역 안에 다 보이도록 스크롤한다.
+    /// Scrolls so the active tab is fully visible inside the tab area.
     private func revealSelected() {
         var offset = min(scrollOffset, maxScrollOffset)
         if tabs.indices.contains(selectedIndex) {
@@ -206,7 +206,7 @@ final class TabStripView: NSView {
         updateAccessibility()
     }
 
-    /// 탭이 넘칠 때 휠이나 트랙패드로 탭 영역을 좌우로 민다.
+    /// On overflow, the scroll wheel or trackpad pushes the tab area left and right.
     override func scrollWheel(with event: NSEvent) {
         guard maxScrollOffset > 0 else { return super.scrollWheel(with: event) }
         let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
@@ -222,14 +222,14 @@ final class TabStripView: NSView {
             let rect = tabRect(index).intersection(area)
             if !rect.isEmpty { addToolTip(rect, owner: tab.toolTip as NSString, userData: nil) }
         }
-        addToolTip(plusRect, owner: L("새 탭 (⌘T)") as NSString, userData: nil)
+        addToolTip(plusRect, owner: L("New tab (⌘T)") as NSString, userData: nil)
         if overflows {
-            addToolTip(leftArrowRect, owner: L("이전 탭 보기") as NSString, userData: nil)
-            addToolTip(rightArrowRect, owner: L("다음 탭 보기") as NSString, userData: nil)
+            addToolTip(leftArrowRect, owner: L("Show Previous Tab") as NSString, userData: nil)
+            addToolTip(rightArrowRect, owner: L("Show Next Tab") as NSString, userData: nil)
         }
     }
 
-    // MARK: 그리기
+    // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
         let active = window?.isKeyWindow ?? true
@@ -249,7 +249,7 @@ final class TabStripView: NSView {
         let rect = tabRect(index)
         let selected = index == selectedIndex
         if selected {
-            // 테두리 대신 옅은 그림자로 떠 보이게 하고, 아래쪽은 도구 영역과 같은 색으로 이어 붙인다.
+            // A faint shadow instead of a border makes it float; the bottom joins the toolbar area in the same color.
             let path = Self.activeTabPath(rect)
             NSGraphicsContext.saveGraphicsState()
             let shadow = NSShadow()
@@ -262,14 +262,14 @@ final class TabStripView: NSView {
             NSGraphicsContext.restoreGraphicsState()
         } else {
             if hovered == .tab(index) || hovered == .close(index) || pressed == .tab(index) {
-                // 마우스를 올린 탭: 눌러서 활성이 되었을 때와 똑같은 모양·자리(위 둥근 모서리, 아래 휜 끝)를
-                // 도구 영역 색으로 반쯤 칠해 미리 보여 준다. 그림자는 활성 탭에만 둔다.
+                // Hovered tab: previews the exact shape and place it would have when active (rounded top corners, curved feet)
+                // with the toolbar color at half strength. Only the active tab gets the shadow.
                 let fill = Self.activeTabPath(rect)
                 Self.hoverFill.setFill()
                 fill.fill()
             } else if index + 1 != selectedIndex, index + 1 < tabs.count,
                       hovered != .tab(index + 1), hovered != .close(index + 1) {
-                // 이웃한 비활성 탭 사이의 짧은 구분선.
+                // Short dividers between neighboring inactive tabs.
                 Theme.divider.setFill()
                 NSRect(x: rect.maxX - 0.5, y: Self.tabCenterFromTop - 8, width: 1, height: 16).fill()
             }
@@ -305,7 +305,7 @@ final class TabStripView: NSView {
         }
     }
 
-    /// 위 모서리는 둥글고 아래 양끝은 바깥으로 휘어 도구 영역과 이어지는 활성 탭 모양.
+    /// Active tab shape: rounded top corners and bottom ends curving outward into the toolbar area.
     private static func activeTabPath(_ rect: NSRect) -> NSBezierPath {
         let r = Theme.Radius.card, flare: CGFloat = 8
         let path = NSBezierPath()
@@ -321,11 +321,11 @@ final class TabStripView: NSView {
         path.line(to: NSPoint(x: rect.maxX, y: rect.maxY - flare))
         path.curve(to: NSPoint(x: rect.maxX + flare, y: rect.maxY),
                    controlPoint1: NSPoint(x: rect.maxX, y: rect.maxY), controlPoint2: NSPoint(x: rect.maxX, y: rect.maxY))
-        // 아래 변은 열어 두어 구분선이 그려지지 않게 한다.
+        // Leave the bottom edge open so no divider is drawn there.
         return path
     }
 
-    /// "+" 와 좌우 화살표 버튼. 끝까지 밀었으면 화살표를 흐리게 그린다.
+    /// "+" and the left and right arrow buttons. An arrow is drawn dimmed once scrolled to its end.
     private func drawButton(_ part: Part, symbol: String, in rect: NSRect, enabled: Bool) {
         if enabled, hovered == part || pressed == part {
             (pressed == part ? Theme.pressedFill : Theme.hoverFill).setFill()
@@ -346,7 +346,7 @@ final class TabStripView: NSView {
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 
-    // MARK: 마우스
+    // MARK: Mouse
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -391,21 +391,21 @@ final class TabStripView: NSView {
         }
     }
 
-    /// 탭을 좌우로 끌어 순서를 바꾼다. 끄는 탭의 앞쪽 끝이 이웃 탭의 가운데를 넘으면 자리를 바꾸므로
-    /// 탭의 어디를 잡았든 이웃 탭 폭의 절반만큼 끌면 바뀐다. 끄는 탭은 보이는 탭 영역 밖으로 나가지 않고,
-    /// 탭이 넘칠 때 영역 끝으로 끌면 그쪽으로 스크롤하며 가려진 탭 너머로 옮긴다.
+    /// Drag a tab left or right to reorder. Tabs swap once the dragged tab's leading edge passes a neighbor's center,
+    /// so wherever the tab was grabbed, dragging half a neighbor's width swaps them. The dragged tab stays inside the visible tab area,
+    /// and on overflow, dragging to the area's end scrolls that way and moves past hidden tabs.
     private func trackTabDrag(from index: Int, event: NSEvent) {
         guard tabs.count > 1, let window else { return }
         var current = index
         let startX = convert(event.locationInWindow, from: nil).x
-        // 탭 왼쪽 끝에서 잡은 곳까지의 거리. 끄는 동안 탭이 이만큼 떨어져 포인터를 따라간다.
+        // Distance from the tab's left edge to where it was grabbed. While dragging, the tab follows the pointer at this offset.
         let grab = startX - (tabsStart + tabStart(index) - scrollOffset)
         var x = startX
         var dragging = false
         hovered = .none
 
-        // 끄는 탭의 왼쪽 끝 (탭 줄 안의 좌표). 보이는 영역 안에 묶어 둔다. 영역 밖으로 나가게 두면
-        // 활성 탭을 보이게 맞추는 스크롤이 탭을 더 멀리 보내 한 번에 여러 칸을 건너뛴다.
+        // Left edge of the dragged tab (in tab strip coordinates), kept inside the visible area. Letting it leave the area
+        // makes the scroll that keeps the active tab visible push it further, skipping several places at once.
         func draggedLeft() -> CGFloat {
             let width = width(of: current)
             let lower = scrollOffset
@@ -423,7 +423,7 @@ final class TabStripView: NSView {
                 current -= 1
             }
         }
-        /// 포인터가 탭 영역 끝에 걸쳤으면 한 차례 스크롤할 양. 끝을 많이 넘을수록 빠르다.
+        /// Amount to scroll per step when the pointer sits on the tab area's edge. Faster the further past the edge.
         func autoscrollStep() -> CGFloat {
             guard overflows else { return 0 }
             let edge: CGFloat = 24
@@ -449,7 +449,7 @@ final class TabStripView: NSView {
             }
             reorder()
         }
-        // 끄는 동안 들어오지 않은 마우스 이동을 대신해 놓은 자리의 탭을 다시 가린다.
+        // Mouse moves did not arrive during the drag, so hit-test the tab under the drop point again in their place.
         hovered = part(at: convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
@@ -473,7 +473,7 @@ final class TabStripView: NSView {
         }
     }
 
-    /// N8 가운데 클릭으로 탭을 닫는다.
+    /// N8 middle click closes a tab.
     override func otherMouseUp(with event: NSEvent) {
         guard event.buttonNumber == 2 else { return super.otherMouseUp(with: event) }
         switch part(at: convert(event.locationInWindow, from: nil)) {
@@ -487,7 +487,7 @@ final class TabStripView: NSView {
         if event.buttonNumber != 2 { super.otherMouseDown(with: event) }
     }
 
-    /// 시스템 설정(제목 표시줄을 두 번 클릭)을 따른다.
+    /// Follows the system setting (double-click a window's title bar).
     static func performTitlebarDoubleClick(_ window: NSWindow?) {
         switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
         case "Minimize": window?.performMiniaturize(nil)
@@ -496,7 +496,7 @@ final class TabStripView: NSView {
         }
     }
 
-    // MARK: 손쉬운 사용
+    // MARK: Accessibility
 
     private func updateAccessibility() {
         accessibilityTabs = tabs.indices.map { index in

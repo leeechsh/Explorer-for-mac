@@ -1,18 +1,18 @@
 import Foundation
 
-/// 클라우드 드라이브(File Provider: OneDrive, iCloud Drive 등) 항목의 동기화 상태.
+/// Sync status of an item in a cloud drive (File Provider: OneDrive, iCloud Drive and so on).
 public enum CloudSyncState: Sendable {
-    /// 내용이 이 Mac 에 없다(dataless). 열면 내려받는다.
+    /// The content is not on this Mac (dataless). Opening it downloads it.
     case onlineOnly
-    /// 이 Mac 에 최신 내용이 있다. 폴더는 안의 모든 항목이 내려받아져 있다.
+    /// This Mac has the latest content. For a folder, every item inside has been downloaded.
     case local
-    /// 폴더 안에 아직 내려받지 않은 항목이 있다. Finder 와 Windows 처럼 폴더는 내용으로 판단한다.
+    /// The folder still holds items that are not downloaded. Like Finder and Windows, a folder is judged by its contents.
     case partiallyOnline
-    /// 올리는 중, 내려받는 중, 또는 클라우드에 더 새 버전이 있다.
+    /// Uploading, downloading, or the cloud has a newer version.
     case syncing
-    /// 충돌이나 올리기·내려받기 오류.
+    /// A conflict or an upload or download error.
     case error
-    /// 동기화에서 제외된 항목.
+    /// An item excluded from sync.
     case excluded
 }
 
@@ -25,11 +25,11 @@ public struct CloudStatus: Equatable, Sendable {
         self.isShared = isShared
     }
 
-    /// 상태가 곧 바뀔 수 있어 다시 읽어야 하는가. 올리기 진행은 폴더 감시(FSEvents)로 알 수 없다.
+    /// Whether the status may change soon and needs reading again. Folder watching (FSEvents) cannot see upload progress.
     public var needsPolling: Bool { state == .syncing }
 }
 
-/// URLResourceValues 의 동기화 값을 옮겨 담은 평범한 값. URLResourceValues 는 직접 만들 수 없어 테스트는 이것을 만든다.
+/// Plain copy of the sync values from URLResourceValues. URLResourceValues cannot be built directly, so tests build this.
 struct CloudSyncFlags {
     enum Download { case notDownloaded, outdated, current, unknown }
 
@@ -72,7 +72,7 @@ struct CloudSyncFlags {
 }
 
 public enum CloudStatusReader {
-    /// 폴더가 클라우드 드라이브 안에 있는가. 아니면 그 폴더 항목의 상태는 읽지 않는다(로컬 폴더 비용 0).
+    /// Whether the folder is inside a cloud drive. If not, its items' status is never read (no cost for local folders).
     public static func isCloudLocation(_ url: URL) -> Bool {
         guard url.isFileURL else { return false }
         var target = SymlinkLocation.resolve(url.standardizedFileURL)
@@ -80,11 +80,11 @@ public enum CloudStatusReader {
         return (try? target.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
     }
 
-    /// 항목 하나의 상태. 클라우드 항목이 아니면 nil. File Provider 데몬에 묻기 때문에 항목당 약 1ms 걸린다.
+    /// Status of one item, or nil if it is not a cloud item. It asks the File Provider daemon, so it takes about 1 ms per item.
     public static func status(of url: URL) -> CloudStatus? {
         guard url.isFileURL else { return nil }
         var url = url
-        // 캐시된 값을 쓰면 새로 고침해도 이전 상태가 남는다.
+        // Cached values would keep the old status after a refresh.
         url.removeAllCachedResourceValues()
         guard let values = try? url.resourceValues(forKeys: CloudSyncFlags.keys) else { return nil }
         let flags = CloudSyncFlags(values)
@@ -93,7 +93,7 @@ public enum CloudStatusReader {
         return folderStatus(status, fullyLocal: isFullyLocal(url))
     }
 
-    /// 폴더 자신의 상태는 늘 "로컬"이다. 내용으로 고친다. 검사를 끝내지 못했으면(nil) 아이콘을 그리지 않는다.
+    /// A folder's own status is always "local"; correct it from its contents. If the check did not finish (nil), draw no icon.
     static func folderStatus(_ status: CloudStatus, fullyLocal: Bool?) -> CloudStatus? {
         switch fullyLocal {
         case true?: return status
@@ -102,9 +102,9 @@ public enum CloudStatusReader {
         }
     }
 
-    /// 폴더 안의 모든 항목이 이 Mac 에 있는가. 내려받지 않은 파일·폴더는 dataless 플래그가 붙은 자리표시자다.
-    /// lstat 만 쓰므로 File Provider 에 묻지 않고, 첫 자리표시자에서 멈추며, 자리표시자 폴더 안으로는 들어가지 않아
-    /// 아무것도 내려받게 하지 않는다. 링크는 따라가지 않는다. limit 개를 넘게 보면 nil (끝까지 모두 로컬인 큰 폴더).
+    /// Whether every item in the folder is on this Mac. Files and folders not downloaded are placeholders with the dataless flag.
+    /// Uses only lstat, so it never asks File Provider, stops at the first placeholder and never enters placeholder folders,
+    /// so nothing gets downloaded. Links are not followed. Returns nil after looking at more than limit items (a big, fully local folder).
     public static func isFullyLocal(_ url: URL, limit: Int = 20_000) -> Bool? {
         var info = stat()
         guard lstat(url.path, &info) == 0 else { return nil }
@@ -125,11 +125,11 @@ public enum CloudStatusReader {
         return true
     }
 
-    /// SF_DATALESS (sys/stat.h). Swift 에서 매크로를 가져오지 못해 값을 적는다.
+    /// SF_DATALESS (sys/stat.h). Swift cannot import the macro, so the value is written out.
     private static let datalessFlag: UInt32 = 0x4000_0000
 
-    /// 우선순위: 오류 > 제외 > 동기화 중 > 온라인 전용 > 로컬.
-    /// "올리지 않음"만으로는 동기화 중으로 보지 않는다: .DS_Store 처럼 영영 올라가지 않는 항목이 있다.
+    /// Priority: error > excluded > syncing > online only > local.
+    /// "Not uploaded" alone does not count as syncing: some items, like .DS_Store, are never uploaded.
     static func status(from flags: CloudSyncFlags) -> CloudStatus? {
         guard flags.isUbiquitous else { return nil }
         let state: CloudSyncState
@@ -148,7 +148,7 @@ public enum CloudStatusReader {
     }
 }
 
-/// 한 번에 읽은 결과. checked 에는 있지만 statuses 에 없는 URL 은 클라우드 항목이 아니다.
+/// Result of one read. A URL in checked but not in statuses is not a cloud item.
 public struct CloudStatusBatch: Sendable {
     public let statuses: [URL: CloudStatus]
     public let checked: [URL]
@@ -159,8 +159,8 @@ public struct CloudStatusBatch: Sendable {
     }
 }
 
-/// 상태를 백그라운드에서 묶음으로 읽는다. 큰 폴더(2800개 ≈ 2초)에서도 목록은 먼저 보이게 한다.
-/// 새 load 나 cancel 은 이전 요청을 버린다: 늦게 끝난 묶음이 다른 폴더에 칠해지지 않는다.
+/// Reads statuses in batches in the background so the list shows first even in big folders (2800 items ≈ 2 s).
+/// A new load or cancel drops the previous request: a batch that finishes late never paints another folder.
 public final class CloudStatusLoader: @unchecked Sendable {
     private let read: @Sendable (URL) -> CloudStatus?
     private let queue = DispatchQueue(label: "Explorer.CloudStatusLoader", qos: .utility)
@@ -174,7 +174,7 @@ public final class CloudStatusLoader: @unchecked Sendable {
         self.read = read
     }
 
-    /// urls 순서대로 읽는다(보이는 항목을 앞에 두라). onBatch·onFinish 는 deliver 큐에서 불린다.
+    /// Reads in urls order (put visible items first). onBatch and onFinish are called on the deliver queue.
     public func load(_ urls: [URL], batchSize: Int = 100,
                      onBatch: @escaping @Sendable (CloudStatusBatch) -> Void,
                      onFinish: @escaping @Sendable () -> Void = {}) {
@@ -207,16 +207,16 @@ public final class CloudStatusLoader: @unchecked Sendable {
     }
 }
 
-/// 오른쪽 클릭 "지금 다운로드"와 "공간 확보". 클라우드의 데이터는 바꾸지 않고 이 Mac 에 둘지만 바꾼다.
+/// Right-click "Download Now" and "Free Up Space". They never change data in the cloud, only whether this Mac keeps a copy.
 public enum CloudActions {
     public struct Failure: Sendable {
         public let url: URL
         public let message: String
     }
 
-    /// 온라인 전용 파일의 내려받기를 요청한다. 내려받기는 백그라운드에서 진행된다.
-    /// startDownloadingUbiquitousItem 은 폴더에 쓰면 아무것도 하지 않으므로, 폴더는 안을 돌며 파일마다 요청한다.
-    /// 자리표시자 폴더도 들어간다(목록을 가져와야 그 안의 파일을 내려받을 수 있다). 요청한 파일 수를 돌려준다.
+    /// Requests a download of online-only files. Downloads continue in the background.
+    /// startDownloadingUbiquitousItem does nothing for a folder, so folders are walked and each file is requested.
+    /// Placeholder folders are entered too (their listing must be fetched before their files can download). Returns the number of files requested.
     @discardableResult
     public static func download(_ urls: [URL], isCancelled: () -> Bool = { false },
                                 needsDownload: (URL) -> Bool = isOnlineOnlyFile,
@@ -242,8 +242,8 @@ public enum CloudActions {
         return requested
     }
 
-    /// 이 Mac 의 사본을 지우고 자리표시자로 바꾼다. 폴더는 시스템이 안의 항목까지 처리한다.
-    /// 아직 올라가지 않은 파일은 시스템이 거부하므로 데이터를 잃지 않는다. 그런 항목은 failures 에 담긴다.
+    /// Removes this Mac's copy and leaves a placeholder. For a folder the system handles the items inside.
+    /// The system refuses files not uploaded yet, so no data is lost. Such items end up in failures.
     public static func freeUpSpace(_ urls: [URL],
                                    evict: (URL) throws -> Void = { try FileManager.default.evictUbiquitousItem(at: $0) },
                                    failures: inout [Failure]) {
@@ -260,7 +260,7 @@ public enum CloudActions {
             .ubiquitousItemDownloadingStatus == .notDownloaded
     }
 
-    /// 링크는 따라가지 않는다.
+    /// Links are not followed.
     private static func isDirectory(_ url: URL) -> Bool {
         (try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeDirectory
     }
