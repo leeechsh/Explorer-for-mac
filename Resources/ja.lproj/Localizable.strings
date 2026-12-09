@@ -301,6 +301,7 @@
 "Optional. Uses your usual SSH keys and agent." = "オプション。通常の SSH 鍵とエージェントを使用します。";
 "Optional. Type guest for guest access." = "オプション。ゲストアクセスには guest と入力します。";
 "Optional. Uses your SSH settings." = "オプション。SSH の設定を使用します。";
+"Server, or a host from ~/.ssh/config" = "サーバ、または ~/.ssh/config のホスト";
 "/Share name" = "/共有名";
 "/path/exported/by/the/server" = "/サーバーが公開しているパス";
 "/path/on/the/server" = "/サーバー上のパス";

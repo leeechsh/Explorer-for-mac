@@ -301,6 +301,7 @@
 "Optional. Uses your usual SSH keys and agent." = "Optional. Verwendet deine üblichen SSH-Schlüssel und den Agenten.";
 "Optional. Type guest for guest access." = "Optional. Gib guest für Gastzugriff ein.";
 "Optional. Uses your SSH settings." = "Optional. Verwendet deine SSH-Einstellungen.";
+"Server, or a host from ~/.ssh/config" = "Server oder ein Host aus ~/.ssh/config";
 "/Share name" = "/Freigabename";
 "/path/exported/by/the/server" = "/vom/Server/exportierter/Pfad";
 "/path/on/the/server" = "/Pfad/auf/dem/Server";

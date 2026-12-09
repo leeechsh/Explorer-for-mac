@@ -22,12 +22,14 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
     private let original: NetworkShare?
     private let nameField = NSTextField()
     private let kindPopup = NSPopUpButton()
-    private let hostField = NSTextField()
+    /// Offers servers already used by saved locations of the same type, and for SSHFS the hosts in ~/.ssh/config.
+    private let hostField = SuggestionField()
     private let portField = NSTextField()
     private let userField = NSTextField()
     private let remoteField = NSTextField()
     private let localField = NSTextField()
-    private let groupField = NSTextField()
+    /// Offers the groups saved locations use; typing a new name makes a new group.
+    private let groupField = SuggestionField()
     private let keyField = NSTextField()
     private let readOnlyBox = NSButton(checkboxWithTitle: L("Read-only"), target: nil, action: nil)
     private let followBox = NSButton(checkboxWithTitle: L("Follow symbolic links on the server"), target: nil, action: nil)
@@ -37,6 +39,8 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
     private var grid: NSGridView!
     private var chooseButtons: [NSButton] = []
     private var userRow = 0, keyRow = 0, sshOptionsRow = 0
+    /// Read when the type is first set to SSHFS.
+    private lazy var sshHosts = SSHConfig.hosts()
     /// The local folder follows the name until the user types one.
     private var localEdited: Bool
 
@@ -65,11 +69,13 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
         kindPopup.addItems(withTitles: NetworkShare.Kind.allCases.map(\.rawValue))
         kindPopup.target = self
         kindPopup.action = #selector(kindChanged(_:))
-        for field in [nameField, hostField, portField, userField, remoteField, localField, groupField, keyField] {
+        for field in [nameField, portField, userField, remoteField, localField, keyField] + hostField.fields + groupField.fields {
             field.delegate = self
             field.lineBreakMode = .byTruncatingMiddle
             field.cell?.usesSingleLineMode = true
         }
+        let groups = Set(NetworkLocations.shared.shares.compactMap(\.group))
+        groupField.suggestions = groups.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         groupField.placeholderString = L("Optional. Locations in a group connect together.")
         keyField.placeholderString = L("Optional. Uses your usual SSH keys and agent.")
         portField.widthAnchor.constraint(equalToConstant: 70).isActive = true
@@ -164,8 +170,10 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
         if original == nil { localField.placeholderString = NetworkShare.defaultLocalPath(for: L("Name")) }
         if let original, NetworkLocations.shared.states()[original.id]?.isConnected == true
             || NetworkLocations.shared.busy[original.id] != nil {
-            for control in [kindPopup, hostField, portField, userField, remoteField, localField, keyField,
-                            readOnlyBox, followBox, fskitBox] + chooseButtons as [NSControl] { control.isEnabled = false }
+            for control in [kindPopup, portField, userField, remoteField, localField, keyField,
+                            readOnlyBox, followBox, fskitBox] + hostField.fields + chooseButtons as [NSControl] {
+                control.isEnabled = false
+            }
             lockedNote = L("Disconnect this location to change its connection settings.")
         }
         kindChanged(nil)
@@ -180,6 +188,8 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
         grid.row(at: userRow).isHidden = kind == .nfs
         grid.row(at: keyRow).isHidden = kind != .sshfs
         grid.row(at: sshOptionsRow).isHidden = kind != .sshfs
+        hostField.suggestions = kind == .sshfs ? sshHosts : savedHosts(kind)
+        hostField.placeholderString = kind == .sshfs && !sshHosts.isEmpty ? L("Server, or a host from ~/.ssh/config") : nil
         switch kind {
         case .smb:
             portField.placeholderString = "445"
@@ -204,6 +214,12 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
         note.isHidden = notes.isEmpty
         errorLabel.isHidden = errorLabel.stringValue.isEmpty
         fitWindow()
+    }
+
+    /// Servers saved locations of this type use, in the order they were added.
+    private func savedHosts(_ kind: NetworkShare.Kind) -> [String] {
+        var seen = Set<String>()
+        return NetworkLocations.shared.shares.filter { $0.kind == kind && seen.insert($0.host).inserted }.map(\.host)
     }
 
     /// Shrinks or grows the window to its rows, keeping its top edge in place.
@@ -263,8 +279,12 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
 
     // MARK: Saving
 
-    private func text(_ field: NSTextField) -> String? {
-        let value = field.stringValue.trimmingCharacters(in: .whitespaces)
+    private func text(_ field: NSTextField) -> String? { text(field.stringValue) }
+
+    private func text(_ field: SuggestionField) -> String? { text(field.stringValue) }
+
+    private func text(_ string: String) -> String? {
+        let value = string.trimmingCharacters(in: .whitespaces)
         return value.isEmpty ? nil : value
     }
 
@@ -308,4 +328,65 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
     func windowWillClose(_ notification: Notification) {
         Self.open.removeAll { $0 === self }
     }
+}
+
+/// A text field that offers choices in a drop-down list when there are any, and is a plain field otherwise,
+/// so an empty list never opens.
+@MainActor
+final class SuggestionField: NSView {
+    private let plain = NSTextField()
+    private let combo = NSComboBox()
+
+    /// Both fields, for setting up delegates and enabling.
+    var fields: [NSTextField] { [plain, combo] }
+
+    var suggestions: [String] = [] {
+        didSet {
+            let value = stringValue
+            combo.removeAllItems()
+            combo.addItems(withObjectValues: suggestions)
+            combo.isHidden = suggestions.isEmpty
+            plain.isHidden = !combo.isHidden
+            stringValue = value
+        }
+    }
+
+    var stringValue: String {
+        get { current.stringValue }
+        set { plain.stringValue = newValue; combo.stringValue = newValue }
+    }
+
+    var placeholderString: String? {
+        get { current.placeholderString }
+        set { plain.placeholderString = newValue; combo.placeholderString = newValue }
+    }
+
+    private var current: NSTextField { combo.isHidden ? plain : combo }
+
+    init() {
+        super.init(frame: .zero)
+        combo.completes = true
+        combo.numberOfVisibleItems = 10
+        combo.isHidden = true
+        for field in fields {
+            field.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(field)
+            field.leadingAnchor.constraint(equalTo: leadingAnchor).isActive = true
+            field.trailingAnchor.constraint(equalTo: trailingAnchor).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            combo.topAnchor.constraint(equalTo: topAnchor),
+            combo.bottomAnchor.constraint(equalTo: bottomAnchor),
+            plain.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// The plain field sits centred in the combo box's height; the form aligns rows on the visible field's text.
+    private var inset: CGFloat {
+        current === combo ? 0 : (combo.intrinsicContentSize.height - plain.intrinsicContentSize.height) / 2
+    }
+    override var firstBaselineOffsetFromTop: CGFloat { inset + current.firstBaselineOffsetFromTop }
+    override var lastBaselineOffsetFromBottom: CGFloat { inset + current.lastBaselineOffsetFromBottom }
 }
