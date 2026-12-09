@@ -303,10 +303,10 @@
 "Optional. Uses your usual SSH keys and agent." = "Facultatif. Utilise vos clés et votre agent SSH habituels.";
 "Optional. Type guest for guest access." = "Facultatif. Tapez guest pour un accès invité.";
 "Optional. Uses your SSH settings." = "Facultatif. Utilise vos réglages SSH.";
+"Home folder on the server" = "Dossier de départ sur le serveur";
 "Server, or a host from ~/.ssh/config" = "Serveur, ou un hôte de ~/.ssh/config";
 "/Share name" = "/Nom du partage";
 "/path/exported/by/the/server" = "/chemin/exporté/par/le/serveur";
-"/path/on/the/server" = "/chemin/sur/le/serveur";
 "Choose an empty folder for this location." = "Choisissez un dossier vide pour cet emplacement.";
 "Disconnect this location to change its connection settings." = "Déconnectez cet emplacement pour modifier ses réglages de connexion.";
 "Explorer connects without admin rights, so the server must accept connections from normal ports (the insecure export option on Linux)." = "Explorer se connecte sans droits d’administrateur : le serveur doit donc accepter les connexions depuis des ports normaux (option d’export insecure sous Linux).";

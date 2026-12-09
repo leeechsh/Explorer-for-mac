@@ -59,6 +59,7 @@ public struct NetworkShare: Codable, Hashable, Sendable, Identifiable {
     public var mountPointURL: URL { URL(fileURLWithPath: mountPoint, isDirectory: true) }
 
     /// What the system reports as the mount's source for NFS and SSHFS: "host:/path", or "user@host:/path" for SSHFS.
+    /// An SSHFS location with no path gives "host:", which sshfs mounts as the user's home folder on the server.
     public var source: String {
         let prefix = kind == .sshfs && !(user ?? "").isEmpty ? user! + "@" : ""
         return "\(prefix)\(host):\(remotePath)"
@@ -106,7 +107,11 @@ extension NetworkShare {
         if !Self.matches(host, #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#) { return .invalidHost }
         if let port, !(1...65535).contains(port) { return .invalidPort }
         if let user, !user.isEmpty, !Self.matches(user, #"^[A-Za-z0-9_][A-Za-z0-9_.@-]*$"#) { return .invalidUser }
-        if !remotePath.hasPrefix("/") || remotePath.rangeOfCharacter(from: .controlCharacters) != nil { return .invalidRemotePath }
+        // An empty SSHFS path mounts the user's home folder on the server ("host:").
+        let homeFolder = kind == .sshfs && remotePath.isEmpty
+        if !homeFolder && !remotePath.hasPrefix("/") || remotePath.rangeOfCharacter(from: .controlCharacters) != nil {
+            return .invalidRemotePath
+        }
         if kind == .smb && remotePath.count < 2 { return .missingShareName }
         let path = mountPoint
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)

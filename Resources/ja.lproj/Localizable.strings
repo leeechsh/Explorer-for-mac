@@ -303,10 +303,10 @@
 "Optional. Uses your usual SSH keys and agent." = "オプション。通常の SSH 鍵とエージェントを使用します。";
 "Optional. Type guest for guest access." = "オプション。ゲストアクセスには guest と入力します。";
 "Optional. Uses your SSH settings." = "オプション。SSH の設定を使用します。";
+"Home folder on the server" = "サーバ上のホームフォルダ";
 "Server, or a host from ~/.ssh/config" = "サーバ、または ~/.ssh/config のホスト";
 "/Share name" = "/共有名";
 "/path/exported/by/the/server" = "/サーバーが公開しているパス";
-"/path/on/the/server" = "/サーバー上のパス";
 "Choose an empty folder for this location." = "この場所用の空のフォルダーを選択してください。";
 "Disconnect this location to change its connection settings." = "接続設定を変更するには、この場所の接続を解除してください。";
 "Explorer connects without admin rights, so the server must accept connections from normal ports (the insecure export option on Linux)." = "Explorer は管理者権限を使わずに接続するため、サーバーは通常のポートからの接続を受け付ける必要があります（Linux の insecure エクスポートオプション）。";

@@ -287,4 +287,13 @@ final class NetworkSharesTests: TemporaryDirectoryTestCase {
         // Disconnecting a location that isn't connected is done already.
         XCTAssertNil(try runWorker(request(.unmount, share(local: root.appendingPathComponent("empty").path))).failure)
     }
+
+    func testAnEmptySSHFSPathMeansTheHomeFolder() {
+        let home = NetworkShare(name: "Home", kind: .sshfs, host: "server", remotePath: "")
+        XCTAssertNil(home.validate())
+        XCTAssertEqual(home.source, "server:")
+        for kind in [NetworkShare.Kind.nfs, .smb] {
+            XCTAssertEqual(NetworkShare(name: "Home", kind: kind, host: "server", remotePath: "").validate(), .invalidRemotePath)
+        }
+    }
 }

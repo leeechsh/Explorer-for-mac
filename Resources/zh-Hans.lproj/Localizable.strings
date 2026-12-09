@@ -303,10 +303,10 @@
 "Optional. Uses your usual SSH keys and agent." = "可选。使用你常用的 SSH 密钥和代理。";
 "Optional. Type guest for guest access." = "可选。输入 guest 以客人身份访问。";
 "Optional. Uses your SSH settings." = "可选。使用你的 SSH 设置。";
+"Home folder on the server" = "服务器上的个人文件夹";
 "Server, or a host from ~/.ssh/config" = "服务器，或 ~/.ssh/config 中的主机";
 "/Share name" = "/共享名称";
 "/path/exported/by/the/server" = "/服务器导出的路径";
-"/path/on/the/server" = "/服务器上的路径";
 "Choose an empty folder for this location." = "为此位置选择一个空文件夹。";
 "Disconnect this location to change its connection settings." = "断开此位置后才能更改其连接设置。";
 "Explorer connects without admin rights, so the server must accept connections from normal ports (the insecure export option on Linux)." = "Explorer 不使用管理员权限连接，因此服务器必须接受来自普通端口的连接（Linux 上的 insecure 导出选项）。";

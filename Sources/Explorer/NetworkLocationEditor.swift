@@ -4,7 +4,7 @@ import ExplorerCore
 /// Window for adding or editing a network location. Fields that only apply to one kind are hidden for the others.
 /// A connected location keeps its connection settings locked until it is disconnected; its name and group can change.
 @MainActor
-final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
+final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSComboBoxDelegate {
     private static var open: [NetworkLocationEditor] = []
 
     /// Shows the editor for a saved location, or for a new one. A location already being edited is brought forward.
@@ -41,6 +41,9 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
     private var userRow = 0, keyRow = 0, sshOptionsRow = 0
     /// Read when the type is first set to SSHFS.
     private lazy var sshHosts = SSHConfig.hosts()
+    /// Values filled in from a picked SSH host, by field. A field still holding its filled value is refilled
+    /// when another host is picked; one the user changed is left alone.
+    private var filled: [ObjectIdentifier: String] = [:]
     /// The local folder follows the name until the user types one.
     private var localEdited: Bool
 
@@ -210,9 +213,8 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
             portField.placeholderString = "2049"
             remoteField.placeholderString = L("/path/exported/by/the/server")
         case .sshfs:
-            portField.placeholderString = "22"
-            userField.placeholderString = L("Optional. Uses your SSH settings.")
-            remoteField.placeholderString = L("/path/on/the/server")
+            resetSSHHints()
+            remoteField.placeholderString = L("Home folder on the server")
         }
         var notes = [lockedNote].compactMap { $0 }
         if kind == .sshfs && !SSHFSCommand.candidates.contains(where: FileManager.default.isExecutableFile(atPath:)) {
@@ -225,6 +227,52 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
         note.isHidden = notes.isEmpty
         errorLabel.isHidden = errorLabel.stringValue.isEmpty
         fitWindow()
+    }
+
+    private func resetSSHHints() {
+        portField.placeholderString = "22"
+        userField.placeholderString = L("Optional. Uses your SSH settings.")
+        keyField.placeholderString = L("Optional. Uses your usual SSH keys and agent.")
+    }
+
+    // MARK: SSH hosts
+
+    func comboBoxSelectionDidChange(_ notification: Notification) {
+        guard let box = notification.object as? NSComboBox, hostField.fields.contains(box),
+              let host = box.objectValueOfSelectedItem as? String else { return }
+        hostPicked(host)
+    }
+
+    func controlTextDidEndEditing(_ notification: Notification) {
+        guard let field = notification.object as? NSTextField, hostField.fields.contains(field) else { return }
+        hostPicked(hostField.stringValue.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// For a host from ~/.ssh/config, fills in what that host sets for itself and shows the rest of what ssh
+    /// will use as hints. Values ssh applies anyway stay empty, so later changes to the SSH settings still apply.
+    private func hostPicked(_ host: String) {
+        guard kind == .sshfs, userField.isEnabled else { return }
+        guard sshHosts.contains(host) else { resetSSHHints(); return }
+        Task { [weak self] in
+            let settings = await Task.detached { SSHConfig.settings(for: host) }.value
+            guard let self, self.kind == .sshfs, self.hostField.stringValue.trimmingCharacters(in: .whitespaces) == host else { return }
+            self.fill(self.nameField, host)
+            self.nameChanged()
+            guard let settings else { self.resetSSHHints(); return }
+            self.fill(self.userField, settings.ownUser ?? "")
+            self.fill(self.portField, settings.ownPort.map(String.init) ?? "")
+            self.fill(self.keyField, settings.ownKey ?? "")
+            self.userField.placeholderString = settings.user
+            self.portField.placeholderString = String(settings.port)
+            if settings.identityFiles.count == 1 { self.keyField.placeholderString = settings.identityFiles[0] }
+        }
+    }
+
+    private func fill(_ field: NSTextField, _ value: String) {
+        let id = ObjectIdentifier(field)
+        guard field.stringValue.isEmpty || field.stringValue == filled[id] else { return }
+        field.stringValue = value
+        filled[id] = value
     }
 
     /// Servers saved locations of this type use, in the order they were added.
@@ -246,10 +294,14 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
     func controlTextDidChange(_ note: Notification) {
         guard let field = note.object as? NSTextField else { return }
         if field === localField { localEdited = !localField.stringValue.isEmpty }
-        if field === nameField, !localEdited {
-            let name = nameField.stringValue.trimmingCharacters(in: .whitespaces)
-            localField.placeholderString = NetworkShare.defaultLocalPath(for: name.isEmpty ? L("Name") : name)
-        }
+        if field === nameField { nameChanged() }
+    }
+
+    /// The local folder follows the name until the user types one.
+    private func nameChanged() {
+        guard !localEdited else { return }
+        let name = nameField.stringValue.trimmingCharacters(in: .whitespaces)
+        localField.placeholderString = NetworkShare.defaultLocalPath(for: name.isEmpty ? L("Name") : name)
     }
 
     @objc private func chooseFolder(_ sender: Any?) {

@@ -60,4 +60,50 @@ final class SSHConfigTests: XCTestCase {
     func testMissingFileGivesNoHosts() {
         XCTAssertEqual(SSHConfig.hosts(in: folder.appendingPathComponent("absent")), [])
     }
+
+    // MARK: Settings for one host
+
+    private let baseline = SSHConfig.parseResolved("""
+    user me
+    hostname explorer-defaults.invalid
+    port 22
+    identityfile ~/.ssh/id_rsa
+    identityfile ~/.ssh/id_ed25519
+    """)
+
+    func testHostSettingsKeepOnlyWhatTheHostSetsItself() {
+        let resolved = SSHConfig.parseResolved("""
+        user deploy
+        hostname 10.0.0.5
+        port 2222
+        identityfile ~/.ssh/work_key
+        """)
+        XCTAssertEqual(SSHConfig.settings(resolved: resolved, baseline: baseline), SSHConfig.HostSettings(
+            user: "deploy", port: 2222, identityFiles: ["~/.ssh/work_key"],
+            ownUser: "deploy", ownPort: 2222, ownKey: "~/.ssh/work_key"))
+    }
+
+    func testDefaultsStayAsHints() {
+        let resolved = SSHConfig.parseResolved("""
+        user me
+        hostname server.example
+        port 22
+        identityfile ~/.ssh/id_rsa
+        identityfile ~/.ssh/id_ed25519
+        """)
+        let settings = SSHConfig.settings(resolved: resolved, baseline: baseline)
+        XCTAssertEqual(settings?.user, "me")
+        XCTAssertNil(settings?.ownUser)
+        XCTAssertNil(settings?.ownPort)
+        XCTAssertNil(settings?.ownKey)
+    }
+
+    func testSeveralOwnKeysAreNotFilled() {
+        let resolved = SSHConfig.parseResolved("user me\nport 22\nidentityfile ~/.ssh/a\nidentityfile ~/.ssh/b\n")
+        XCTAssertNil(SSHConfig.settings(resolved: resolved, baseline: baseline)?.ownKey)
+    }
+
+    func testNamesThatLookLikeOptionsAreNotResolved() {
+        XCTAssertNil(SSHConfig.settings(for: "-oProxyCommand=true"))
+    }
 }
