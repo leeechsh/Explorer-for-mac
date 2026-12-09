@@ -29,6 +29,13 @@ echo "==> Creating bundle: $APP"
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Helpers"
 cp "$BIN_DIR/Explorer" "$CONTENTS/MacOS/Explorer"
+# Swift Build records the deployment target as the SDK version too (14.0), and AppKit then draws standard controls
+# in the old style for compatibility. Record the SDK actually used so they follow the current system design.
+MIN_OS="$(plutil -extract LSMinimumSystemVersion raw "$ROOT/Resources/Info.plist")"
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+# vtool warns that the signature is now invalid; the bundle is signed below.
+vtool -set-build-version macos "$MIN_OS" "$SDK_VERSION" -replace -output "$CONTENTS/MacOS/Explorer" "$CONTENTS/MacOS/Explorer" \
+    2> >(grep -v 'code signature will be invalid' >&2)
 # Mount helper for network locations, started on demand.
 cp "$BIN_DIR/ExplorerMountWorker" "$CONTENTS/Helpers/ExplorerMountWorker"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"

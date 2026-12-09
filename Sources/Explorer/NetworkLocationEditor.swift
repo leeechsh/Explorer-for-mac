@@ -111,7 +111,7 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
         for label in [note, errorLabel] {
             label.lineBreakMode = .byWordWrapping
             label.maximumNumberOfLines = 0
-            label.preferredMaxLayoutWidth = 480
+            label.preferredMaxLayoutWidth = 540
         }
         let cancel = NSButton(title: L("Cancel"), target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
@@ -134,7 +134,7 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
             column.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             column.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
             column.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
-            nameField.widthAnchor.constraint(equalToConstant: 340),
+            nameField.widthAnchor.constraint(equalToConstant: 400),
             buttons.widthAnchor.constraint(equalTo: column.widthAnchor),
         ])
     }
