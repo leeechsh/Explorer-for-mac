@@ -83,6 +83,12 @@ extension BrowserViewController {
 
     func newMenu() -> NSMenu {
         let menu = NSMenu()
+        // This Mac isn't a folder, so the only thing to add there is a network location.
+        if isThisMac {
+            add(menu, L("Network Location…"), #selector(NetworkLocationCommands.addLocation(_:)),
+                symbol: "externaldrive.badge.plus").target = NetworkLocationCommands.shared
+            return menu
+        }
         add(menu, L("Folder"), #selector(newFolder(_:)), symbol: "folder.badge.plus", key: "n", mods: [.command, .shift])
         add(menu, L("Text Document"), #selector(newTextFile(_:)), symbol: "doc.text")
         return menu

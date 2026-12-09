@@ -275,6 +275,7 @@
 "Remove “%@”?" = "移除“%@”？";
 "Only the saved settings are removed. Files on the server and in the local folder aren’t changed." = "只移除保存的设置，服务器和本地文件夹中的文件不会改动。";
 "Add Network Location…" = "添加网络位置…";
+"Network Location…" = "网络位置…";
 "Add Network Location" = "添加网络位置";
 "Import Network Locations from MountBar…" = "从 MountBar 导入网络位置…";
 "No new network locations to import." = "没有可导入的新网络位置。";

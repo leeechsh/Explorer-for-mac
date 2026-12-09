@@ -938,7 +938,7 @@ final class BrowserViewController: NSViewController {
         commandBar.update(hasSelection: !selected.isEmpty && !isThisMac,
                           singleSelection: selected.count == 1 && !isThisMac,
                           canPaste: ClipboardBridge.canPaste && !isThisMac,
-                          canCreate: !isThisMac)
+                          canCreate: true)
     }
 
     func setViewMode(_ mode: ViewMode) {

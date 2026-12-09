@@ -275,6 +275,7 @@
 "Remove “%@”?" = "„%@“ entfernen?";
 "Only the saved settings are removed. Files on the server and in the local folder aren’t changed." = "Nur die gespeicherten Einstellungen werden entfernt. Dateien auf dem Server und im lokalen Ordner bleiben unverändert.";
 "Add Network Location…" = "Netzwerkort hinzufügen …";
+"Network Location…" = "Netzwerkort …";
 "Add Network Location" = "Netzwerkort hinzufügen";
 "Import Network Locations from MountBar…" = "Netzwerkorte aus MountBar importieren …";
 "No new network locations to import." = "Keine neuen Netzwerkorte zum Importieren.";

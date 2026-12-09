@@ -275,6 +275,7 @@
 "Remove “%@”?" = "Supprimer « %@ » ?";
 "Only the saved settings are removed. Files on the server and in the local folder aren’t changed." = "Seuls les réglages enregistrés sont supprimés. Les fichiers sur le serveur et dans le dossier local ne sont pas modifiés.";
 "Add Network Location…" = "Ajouter un emplacement réseau…";
+"Network Location…" = "Emplacement réseau…";
 "Add Network Location" = "Ajouter un emplacement réseau";
 "Import Network Locations from MountBar…" = "Importer les emplacements réseau de MountBar…";
 "No new network locations to import." = "Aucun nouvel emplacement réseau à importer.";

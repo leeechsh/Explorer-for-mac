@@ -275,6 +275,7 @@
 "Remove “%@”?" = "“%@”を削除しますか?";
 "Only the saved settings are removed. Files on the server and in the local folder aren’t changed." = "保存された設定のみが削除されます。サーバー上およびローカルフォルダー内のファイルは変更されません。";
 "Add Network Location…" = "ネットワークの場所を追加…";
+"Network Location…" = "ネットワークの場所…";
 "Add Network Location" = "ネットワークの場所を追加";
 "Import Network Locations from MountBar…" = "MountBar からネットワークの場所を読み込む…";
 "No new network locations to import." = "読み込む新しいネットワークの場所はありません。";

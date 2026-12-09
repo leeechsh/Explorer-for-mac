@@ -154,7 +154,8 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
     }
 
     private func fill(with share: NetworkShare?) {
-        let share = share ?? NetworkShare(name: "", kind: .smb, host: "", remotePath: "/", localPath: "~/Volumes/")
+        let share = share ?? NetworkShare(name: "", kind: .smb, host: "", remotePath: "/", localPath: "~/Volumes/",
+                                          followSymlinks: true, usesFSKit: Self.prefersFSKit)
         nameField.stringValue = share.name
         kindPopup.selectItem(at: NetworkShare.Kind.allCases.firstIndex(of: share.kind) ?? 0)
         hostField.stringValue = share.host
@@ -180,6 +181,16 @@ final class NetworkLocationEditor: NSWindowController, NSWindowDelegate, NSTextF
     }
 
     private var lockedNote: String?
+
+    /// New SSHFS locations use FSKit on Apple silicon, where macFUSE's kernel extension needs the Mac's security
+    /// lowered in Recovery. Intel Macs keep the kernel extension, the more mature back end.
+    private static var prefersFSKit: Bool {
+        #if arch(arm64)
+        return true
+        #else
+        return false
+        #endif
+    }
 
     // MARK: Fields
 
