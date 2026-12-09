@@ -181,6 +181,33 @@ final class IconCache {
         sized.removeAll()
     }
 
+    /// Callers waiting on a background icon lookup, keyed by path.
+    private var waiting: [String: [@MainActor (NSImage) -> Void]] = [:]
+
+    /// Icon of a network volume without waiting on its server. Asking for the icon of a share whose server stopped answering
+    /// can block for up to a minute, so an uncached one is looked up in the background: this returns a placeholder,
+    /// and `update` gets the real icon at side pt when it arrives. A lookup already running is joined, not repeated.
+    func remoteIcon(for url: URL, side: CGFloat, update: @escaping @MainActor (NSImage) -> Void) -> NSImage {
+        let key = url.path
+        if cache[key] != nil { return icon(for: url, side: side) }
+        let isRunning = waiting[key] != nil
+        waiting[key, default: []].append { [weak self] _ in
+            if let self { update(self.icon(for: url, side: side)) }
+        }
+        if !isRunning {
+            Task.detached(priority: .utility) {
+                let icons = Self.prerender([url])
+                await MainActor.run {
+                    self.store(icons)
+                    let image = self.cache[key] ?? NSImage()
+                    for callback in self.waiting.removeValue(forKey: key) ?? [] { callback(image) }
+                }
+            }
+        }
+        let placeholder = Theme.symbol("externaldrive.connected.to.line.below", url.lastPathComponent, size: side * 0.6)
+        return placeholder.withSymbolConfiguration(.init(paletteColors: [Theme.accent])) ?? placeholder
+    }
+
     /// Adds icons looked up in advance in the background. Existing ones are kept.
     func store(_ icons: PrerenderedIcons) {
         for (key, image) in icons.images where cache[key] == nil { cache[key] = image }

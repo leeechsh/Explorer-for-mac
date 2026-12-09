@@ -198,31 +198,95 @@ public struct VolumeInfo: Hashable, Sendable {
 public enum VolumeLister {
     /// Mounted volumes shown under "Locations" and "This Mac": the startup volume, external and removable disks, disk images and network shares.
     /// Hidden ones such as system volumes are left out.
+    /// Called on the main thread whenever a window opens or a volume mounts, so it must never wait on a server.
+    /// The mount list comes from the kernel's table without asking any file system (MNT_NOWAIT). Local volumes are then
+    /// asked for their details as before. Network volumes are not: a hard NFS mount whose server stopped answering blocks
+    /// every call on it for up to a minute, so they use the table's own name and its last known capacity.
     public static func volumes() -> [VolumeInfo] {
-        let keys: Set<URLResourceKey> = [
-            .volumeNameKey, .volumeLocalizedNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
-            .volumeIsRemovableKey, .volumeIsInternalKey, .volumeIsLocalKey, .volumeIsEjectableKey,
-            .volumeTypeNameKey, .isHiddenKey
-        ]
-        let root = URL(fileURLWithPath: "/", isDirectory: true)
-        var urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(keys), options: [.skipHiddenVolumes]) ?? []
-        if !urls.contains(where: { $0.path == "/" }) { urls.insert(root, at: 0) }
         var seen = Set<String>()
-        return urls.compactMap { url in
-            guard seen.insert(url.standardizedFileURL.path).inserted,
-                  let values = try? url.resourceValues(forKeys: keys),
-                  url.path == "/" || values.isHidden != true else { return nil }
-            let isRoot = url.path == "/"
-            let isInternal = values.volumeIsInternal ?? false
-            return VolumeInfo(
-                url: url, name: values.volumeName ?? (isRoot ? "Macintosh HD" : url.lastPathComponent),
-                totalBytes: Int64(values.volumeTotalCapacity ?? 0), availableBytes: Int64(values.volumeAvailableCapacity ?? 0),
-                isRemovable: values.volumeIsRemovable ?? false, isInternal: isInternal,
-                kind: VolumeKind.classify(isRoot: isRoot, isInternal: isInternal, isLocal: values.volumeIsLocal ?? true,
-                                          format: values.volumeTypeName),
-                isEjectable: !isRoot && (values.volumeIsEjectable ?? false || values.volumeIsLocal == false)
-            )
-        }.sorted(by: order)
+        var result = mounts().compactMap { mount -> VolumeInfo? in
+            guard mount.isListed, seen.insert(mount.path).inserted else { return nil }
+            return mount.isRemote ? remoteVolume(mount) : localVolume(mount)
+        }
+        if !seen.contains("/"), let root = localVolume(MountEntry(path: "/", type: "apfs", flags: UInt32(MNT_LOCAL))) {
+            result.insert(root, at: 0)
+        }
+        return result.sorted(by: order)
+    }
+
+    /// One row of the kernel's mount table.
+    public struct MountEntry: Sendable, Equatable {
+        public let path: String
+        public let type: String
+        public let flags: UInt32
+        public var totalBytes: Int64 = 0
+        public var availableBytes: Int64 = 0
+
+        public init(path: String, type: String, flags: UInt32, totalBytes: Int64 = 0, availableBytes: Int64 = 0) {
+            self.path = path; self.type = type; self.flags = flags
+            self.totalBytes = totalBytes; self.availableBytes = availableBytes
+        }
+
+        /// Volumes Finder hides (nobrowse) are left out, except the startup volume.
+        public var isListed: Bool { path == "/" || flags & UInt32(MNT_DONTBROWSE) == 0 }
+
+        /// Served over the network, so asking it anything can wait on the server.
+        /// FUSE file systems such as SSHFS count too, whatever they report, because their answers come from another process.
+        public var isRemote: Bool {
+            let type = type.lowercased()
+            return flags & UInt32(MNT_LOCAL) == 0 || VolumeKind.networkFormats.contains(type)
+                || type.contains("fuse") || type == "webdav"
+        }
+    }
+
+    /// Whether the path lies on a network volume, read from the mount table without touching the path itself.
+    public static func isOnRemoteVolume(_ url: URL) -> Bool {
+        let path = url.standardizedFileURL.path
+        let mount = mounts().filter { path == $0.path || path.hasPrefix($0.path == "/" ? "/" : $0.path + "/") }
+            .max { $0.path.count < $1.path.count }
+        return mount?.isRemote ?? false
+    }
+
+    /// The kernel's mount table. MNT_NOWAIT returns what the kernel already has, so it never waits on a file system.
+    static func mounts() -> [MountEntry] {
+        var buffer: UnsafeMutablePointer<statfs>?
+        let count = getmntinfo_r_np(&buffer, MNT_NOWAIT)
+        guard count > 0, let buffer else { return [] }
+        defer { free(buffer) }
+        return (0..<Int(count)).map { index in
+            var entry = buffer[index]
+            let path = withUnsafeBytes(of: &entry.f_mntonname) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+            let type = withUnsafeBytes(of: &entry.f_fstypename) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+            let block = Int64(entry.f_bsize)
+            return MountEntry(path: path, type: type, flags: entry.f_flags,
+                              totalBytes: Int64(entry.f_blocks) * block, availableBytes: Int64(entry.f_bavail) * block)
+        }
+    }
+
+    static func remoteVolume(_ mount: MountEntry) -> VolumeInfo {
+        let url = URL(fileURLWithPath: mount.path, isDirectory: true)
+        return VolumeInfo(url: url, name: url.lastPathComponent, totalBytes: mount.totalBytes,
+                          availableBytes: mount.availableBytes, isRemovable: false, isInternal: false,
+                          kind: VolumeKind.classify(isRoot: false, isInternal: false, isLocal: false, format: mount.type),
+                          isEjectable: true)
+    }
+
+    static func localVolume(_ mount: MountEntry) -> VolumeInfo? {
+        let keys: Set<URLResourceKey> = [
+            .volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+            .volumeIsRemovableKey, .volumeIsInternalKey, .volumeIsEjectableKey, .isHiddenKey
+        ]
+        let url = URL(fileURLWithPath: mount.path, isDirectory: true)
+        let isRoot = mount.path == "/"
+        guard let values = try? url.resourceValues(forKeys: keys), isRoot || values.isHidden != true else { return nil }
+        let isInternal = values.volumeIsInternal ?? false
+        return VolumeInfo(
+            url: url, name: values.volumeName ?? (isRoot ? "Macintosh HD" : url.lastPathComponent),
+            totalBytes: Int64(values.volumeTotalCapacity ?? 0), availableBytes: Int64(values.volumeAvailableCapacity ?? 0),
+            isRemovable: values.volumeIsRemovable ?? false, isInternal: isInternal,
+            kind: VolumeKind.classify(isRoot: isRoot, isInternal: isInternal, isLocal: true, format: mount.type),
+            isEjectable: !isRoot && (values.volumeIsEjectable ?? false)
+        )
     }
 
     /// Startup volume, internal, external, optical, network. Same kinds sort by name.

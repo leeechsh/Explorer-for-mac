@@ -56,8 +56,15 @@ final class ThisMacView: NSView {
         stack.setCustomSpacing(18, after: stack.arrangedSubviews.last ?? stack)
         addSection(L("Devices and drives (%d)", volumes.count))
         addRows(volumes.map { volume in
-            CardView(title: volume.name, subtitle: CapacityBar.caption(for: volume),
-                     icon: IconCache.shared.icon(for: volume.url, side: 44), url: volume.url, volume: volume)
+            // Network volumes get their icon in the background, so a server that stopped answering can't freeze this page.
+            weak var card: CardView?
+            let icon = volume.kind == .network
+                ? IconCache.shared.remoteIcon(for: volume.url, side: 44) { card?.setIcon($0) }
+                : IconCache.shared.icon(for: volume.url, side: 44)
+            let view = CardView(title: volume.name, subtitle: CapacityBar.caption(for: volume),
+                                icon: icon, url: volume.url, volume: volume)
+            card = view
+            return view
         })
     }
 
@@ -101,11 +108,13 @@ final class FlippedView: NSView {
 final class CardView: NSView {
     var onOpen: ((URL) -> Void)?
     private let url: URL
+    private let imageView: NSImageView
     private var isHovered = false { didSet { needsDisplay = true } }
     private var isPressed = false { didSet { needsDisplay = true } }
 
     init(title: String, subtitle: String?, icon: NSImage, url: URL, volume: VolumeInfo?) {
         self.url = url
+        imageView = NSImageView(image: icon)
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         setAccessibilityElement(true)
@@ -113,7 +122,7 @@ final class CardView: NSView {
         setAccessibilityLabel(subtitle.map { "\(title), \($0)" } ?? title)
         toolTip = url.path
 
-        let image = NSImageView(image: icon)
+        let image = imageView
         image.translatesAutoresizingMaskIntoConstraints = false
         image.imageScaling = .scaleProportionallyUpOrDown
         let name = UI.label(title, size: Theme.Font.body)
@@ -150,6 +159,9 @@ final class CardView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// Replaces a placeholder icon once the real one is looked up.
+    func setIcon(_ icon: NSImage) { imageView.image = icon }
 
     override func draw(_ dirtyRect: NSRect) {
         guard isHovered || isPressed else { return }

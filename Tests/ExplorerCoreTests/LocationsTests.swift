@@ -23,6 +23,46 @@ final class LocationsTests: TemporaryDirectoryTestCase {
         XCTAssertEqual(VolumeLister.volumes().first?.url.path, "/")
     }
 
+    func testMountTableRowsSkipHiddenVolumesAndSpotRemoteOnes() {
+        let local = UInt32(MNT_LOCAL), hidden = UInt32(MNT_DONTBROWSE)
+        XCTAssertTrue(VolumeLister.MountEntry(path: "/", type: "apfs", flags: local | hidden).isListed)
+        XCTAssertFalse(VolumeLister.MountEntry(path: "/dev", type: "devfs", flags: local | hidden).isListed)
+        XCTAssertTrue(VolumeLister.MountEntry(path: "/Volumes/USB", type: "msdos", flags: local).isListed)
+
+        XCTAssertFalse(VolumeLister.MountEntry(path: "/Volumes/USB", type: "msdos", flags: local).isRemote)
+        XCTAssertTrue(VolumeLister.MountEntry(path: "/Volumes/share", type: "nfs", flags: 0).isRemote)
+        XCTAssertTrue(VolumeLister.MountEntry(path: "/Volumes/share", type: "smbfs", flags: local).isRemote)
+        XCTAssertTrue(VolumeLister.MountEntry(path: "/Users/me/ssh", type: "macfuse", flags: local).isRemote)
+    }
+
+    func testNetworkVolumesUseTheMountTableWithoutAskingTheServer() {
+        // A path that does not exist: any question to the file system would fail, so the details must come from the row.
+        let row = VolumeLister.MountEntry(path: "/Volumes/gone-\(UUID().uuidString)", type: "nfs", flags: 0,
+                                          totalBytes: 2_000, availableBytes: 500)
+        let volume = VolumeLister.remoteVolume(row)
+        XCTAssertEqual(volume.name, URL(fileURLWithPath: row.path).lastPathComponent)
+        XCTAssertEqual(volume.kind, .network)
+        XCTAssertEqual([volume.totalBytes, volume.availableBytes], [2_000, 500])
+        XCTAssertTrue(volume.isEjectable)
+    }
+
+    func testLocalPathsAreNotOnRemoteVolumes() {
+        XCTAssertFalse(VolumeLister.isOnRemoteVolume(root))
+        XCTAssertFalse(VolumeLister.isOnRemoteVolume(URL(fileURLWithPath: "/")))
+        for mount in VolumeLister.mounts() where mount.isRemote {
+            XCTAssertTrue(VolumeLister.isOnRemoteVolume(URL(fileURLWithPath: mount.path).appendingPathComponent("a/b")))
+        }
+    }
+
+    func testLiveVolumeListMatchesTheKernelMountTable() {
+        let listed = Set(VolumeLister.mounts().filter(\.isListed).map(\.path))
+        let volumes = VolumeLister.volumes()
+        XCTAssertEqual(volumes.first?.url.path, "/")
+        XCTAssertTrue(Set(volumes.map(\.url.path)).subtracting(["/"]).isSubset(of: listed))
+        let remote = Set(VolumeLister.mounts().filter { $0.isListed && $0.isRemote }.map(\.path))
+        XCTAssertTrue(remote.isSubset(of: Set(volumes.map(\.url.path))))
+    }
+
     func testCloudDrivesListICloudFirstAndNameAccountsOnlyWhenNeeded() throws {
         try folder("Library/Mobile Documents/com~apple~CloudDocs")
         try folder("Library/CloudStorage/OneDrive-Personal")

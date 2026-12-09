@@ -141,8 +141,10 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
             if previous[node.identity] === node { expandedIdentities.insert(node.identity) } else { expanded.insert(ObjectIdentifier(node)) }
         }
         var nodes = [NavNode(.home, title: L("Home"), url: Location.home), quickAccess]
+        // Folders pinned on a network share use their plain name: asking for the display name waits on the server.
         nodes += AppState.shared.pins.folders.map {
-            NavNode(.pinned, title: FileManager.default.displayName(atPath: $0.path), url: $0)
+            let title = VolumeLister.isOnRemoteVolume($0) ? $0.lastPathComponent : FileManager.default.displayName(atPath: $0.path)
+            return NavNode(.pinned, title: title, url: $0)
         }
         nodes.append(locations)
         // Volumes sit one level in under This Mac, like Finder's Computer. Expanded at first.
