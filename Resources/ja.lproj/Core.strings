@@ -48,3 +48,4 @@
 "Couldn’t create the folder for this location." = "この場所のフォルダーを作成できませんでした。";
 "Couldn’t disconnect. Files on the location may be in use." = "接続を解除できませんでした。この場所のファイルが使用中の可能性があります。";
 "The mount helper couldn’t run." = "マウントヘルパーを実行できませんでした。";
+"The server refused NFS version 4, and over version 3 the shared folder looks empty. The server may need to let this Mac’s user open the folders above it." = "サーバが NFS バージョン 4 を拒否し、バージョン 3 では共有フォルダが空に見えます。サーバ側で、この Mac のユーザが上位のフォルダを開けるようにする必要があるかもしれません。";

@@ -48,3 +48,4 @@
 "Couldn’t create the folder for this location." = "No se ha podido crear la carpeta de esta ubicación.";
 "Couldn’t disconnect. Files on the location may be in use." = "No se ha podido desconectar. Puede que haya archivos de la ubicación en uso.";
 "The mount helper couldn’t run." = "No se ha podido ejecutar el asistente de montaje.";
+"The server refused NFS version 4, and over version 3 the shared folder looks empty. The server may need to let this Mac’s user open the folders above it." = "El servidor rechazó NFS versión 4 y, con la versión 3, la carpeta compartida aparece vacía. Puede que el servidor deba permitir que el usuario de este Mac abra las carpetas superiores.";

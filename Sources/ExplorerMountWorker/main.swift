@@ -131,6 +131,9 @@ func describe(_ code: Int32) -> String {
 /// NFS version 4 first: NetFS picks version 3, and some exports, such as ones the server re-exports from another
 /// NFS server, list as empty over version 3. Falls back to NetFS when the server refuses version 4.
 /// Never waits on a server that is down: a timeout is reported as is rather than retried with NetFS.
+/// A version 3 mount that lists as empty is taken back and reported: with version 4 refused, that is far more
+/// likely such an export (version 4 refuses it when this Mac's user can't open a folder above it on the server)
+/// than a share that is really empty, and a location that looks connected but shows nothing hides the problem.
 func mountNFS(_ share: NetworkShare, interactive: Bool) throws {
     let result = run("/sbin/mount_nfs", ["-o", NFSCommand.options(for: share), share.source, share.mountPoint],
                      timeout: interactive ? 60 : 30)
@@ -149,6 +152,18 @@ func mountNFS(_ share: NetworkShare, interactive: Bool) throws {
         failure.detail = [result.output, failure.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
         throw failure
     }
+    if isEmptyFolder(share.mountPoint) {
+        if let mount = currentMount(at: share.mountPoint), mount.type == "nfs", mount.source == share.source {
+            _ = run("/sbin/umount", [share.mountPoint], timeout: 30)
+        }
+        throw Failure(.emptyOverVersion3, result.output)
+    }
+}
+
+/// Whether a folder lists no entries. A listing that fails or takes too long counts as not empty.
+func isEmptyFolder(_ path: String) -> Bool {
+    let listing = run("/bin/ls", ["-A", path], timeout: 15)
+    return listing.status == 0 && listing.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 }
 
 // MARK: - SSHFS

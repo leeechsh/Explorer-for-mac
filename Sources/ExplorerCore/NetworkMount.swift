@@ -32,7 +32,7 @@ public struct NetworkMountReply: Codable, Sendable, Equatable {
 
 public enum NetworkMountFailure: String, Codable, Sendable, Equatable {
     case invalid, occupied, notEmpty, modeMismatch, timedOut, connectFailed, sshfsMissing,
-         fskitDidNotMount, unexpectedVolume, folderFailed, disconnectFailed, helperFailed
+         fskitDidNotMount, unexpectedVolume, folderFailed, disconnectFailed, helperFailed, emptyOverVersion3
 
     public var message: String {
         switch self {
@@ -48,6 +48,8 @@ public enum NetworkMountFailure: String, Codable, Sendable, Equatable {
         case .folderFailed: return CL("Couldn’t create the folder for this location.")
         case .disconnectFailed: return CL("Couldn’t disconnect. Files on the location may be in use.")
         case .helperFailed: return CL("The mount helper couldn’t run.")
+        case .emptyOverVersion3:
+            return CL("The server refused NFS version 4, and over version 3 the shared folder looks empty. The server may need to let this Mac’s user open the folders above it.")
         }
     }
 

@@ -48,3 +48,4 @@
 "Couldn’t create the folder for this location." = "无法为此位置创建文件夹。";
 "Couldn’t disconnect. Files on the location may be in use." = "无法断开连接。此位置上的文件可能正在使用中。";
 "The mount helper couldn’t run." = "挂载助手无法运行。";
+"The server refused NFS version 4, and over version 3 the shared folder looks empty. The server may need to let this Mac’s user open the folders above it." = "服务器拒绝了 NFS 第 4 版，而用第 3 版挂载时共享文件夹显示为空。可能需要在服务器上允许这台 Mac 的用户进入它上层的文件夹。";
