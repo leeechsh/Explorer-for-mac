@@ -355,6 +355,13 @@ final class NavigationPane: NSView, NSOutlineViewDataSource, NSOutlineViewDelega
         return row
     }
 
+    /// 떠난 행의 꺾쇠를 떼어 NavOutlineView 가 다시 쓰게 한다. 행은 한동안 남아 있어 그대로 두면 새로 만든다.
+    func outlineView(_ outlineView: NSOutlineView, didRemove rowView: NSTableRowView, forRow row: Int) {
+        for view in rowView.subviews where view.identifier == NSOutlineView.disclosureButtonIdentifier {
+            view.removeFromSuperview()
+        }
+    }
+
     /// 모든 행이 같은 모양의 SF Symbol 을 accent 한 색, 같은 크기로 쓴다 (Finder 사이드바와 같은 시각 언어).
     private func icon(for node: NavNode) -> NSImage {
         NavIcon.image(NavIcon.symbol(for: node), node.title)
@@ -570,9 +577,21 @@ final class NavOutlineView: NSOutlineView {
         }
     }
 
+    /// 이 트리가 만든 펼침 꺾쇠. macOS 27 의 NSOutlineView 는 다시 읽을 때마다 꺾쇠 몇 개를 재사용하지 않고 버리는데,
+    /// 버린 꺾쇠를 NSView 알림 관찰 블록이 계속 붙잡아 풀리지 않는다. 창을 닫아도 남아 하룻밤에 1600 개, 25 MB 가 쌓였다.
+    /// 그래서 꺾쇠는 직접 모아 두고, 행에서 떨어진 것을 다시 쓴다.
+    private var disclosureButtons: [NSView] = []
+
     override func makeView(withIdentifier identifier: NSUserInterfaceItemIdentifier, owner: Any?) -> NSView? {
-        let view = super.makeView(withIdentifier: identifier, owner: owner)
-        if identifier == NSOutlineView.disclosureButtonIdentifier { view?.alphaValue = showsDisclosure ? 1 : 0 }
+        guard identifier == NSOutlineView.disclosureButtonIdentifier else {
+            return super.makeView(withIdentifier: identifier, owner: owner)
+        }
+        var view = disclosureButtons.first { $0.superview == nil }
+        if view == nil, let made = super.makeView(withIdentifier: identifier, owner: owner) {
+            if !disclosureButtons.contains(where: { $0 === made }) { disclosureButtons.append(made) }
+            view = made
+        }
+        view?.alphaValue = showsDisclosure ? 1 : 0
         return view
     }
 
