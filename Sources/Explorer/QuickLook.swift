@@ -44,7 +44,10 @@ extension BrowserViewController {
     }
 
     override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        // Hiding the shared panel keeps the last preview loaded, and with it the preview extension and its WebKit
+        // processes. Show nothing first so the system can end them.
         quickLookURLs = []
+        panel.reloadData()
         panel.dataSource = nil
         panel.delegate = nil
     }
