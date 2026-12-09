@@ -227,6 +227,7 @@ final class BrowserViewController: NSViewController {
         center.addObserver(self, selector: #selector(clipboardDidChange(_:)), name: AppState.clipboardChanged, object: nil)
         center.addObserver(self, selector: #selector(pinsDidChange(_:)), name: AppState.pinsChanged, object: nil)
         center.addObserver(self, selector: #selector(volumesDidChange(_:)), name: AppState.volumesChanged, object: nil)
+        center.addObserver(self, selector: #selector(networkLocationsDidChange(_:)), name: NetworkLocations.changed, object: nil)
         center.addObserver(self, selector: #selector(filesDidChange(_:)), name: AppState.filesChanged, object: nil)
 
         if let restoring {
@@ -996,6 +997,10 @@ final class BrowserViewController: NSViewController {
 
     @objc private func volumesDidChange(_ note: Notification) {
         navPane.reloadVolumes()
+        if isThisMac { thisMacView.reload() }
+    }
+
+    @objc private func networkLocationsDidChange(_ note: Notification) {
         if isThisMac { thisMacView.reload() }
     }
 

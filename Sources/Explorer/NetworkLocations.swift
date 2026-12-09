@@ -15,8 +15,8 @@ final class NetworkLocations {
     private(set) lazy var store = NetworkShareStore(fileURL: NetworkShareStore.defaultFileURL)
     let sessions = NetworkShareStore.defaultSessions
 
-    /// Locations with an operation queued or running.
-    private(set) var busy: Set<UUID> = []
+    /// Locations with an operation queued or running: true while connecting, false while disconnecting.
+    private(set) var busy: [UUID: Bool] = [:]
     /// The last failure per location, as text for the user. Cleared when an operation on it succeeds.
     private(set) var errors: [UUID: String] = [:]
 
@@ -35,31 +35,53 @@ final class NetworkLocations {
 
     func save(_ shares: [NetworkShare]) throws {
         try store.save(shares)
+        pruneErrors()
         NotificationCenter.default.post(name: Self.changed, object: self)
+    }
+
+    /// Adds locations whose folders aren't used yet. Returns how many were added.
+    func add(_ imported: [NetworkShare]) throws -> Int {
+        let added = try store.add(imported)
+        if added > 0 { NotificationCenter.default.post(name: Self.changed, object: self) }
+        return added
     }
 
     /// Connects or disconnects locations one after another. Ones already busy are skipped.
     /// A failure is kept for that location and the rest still run. Pass a group's locations in its order to connect,
     /// and reversed to disconnect, so folders that others mount inside come and go in the right order.
-    func perform(_ shares: [NetworkShare], connect: Bool, interactive: Bool = true) {
-        let todo = shares.filter { !busy.contains($0.id) }
-        guard !todo.isEmpty else { return }
-        busy.formUnion(todo.map(\.id))
+    /// `completion` gets the failures, by location, once all of these have run.
+    func perform(_ shares: [NetworkShare], connect: Bool, interactive: Bool = true,
+                 completion: (@MainActor ([UUID: String]) -> Void)? = nil) {
+        let todo = shares.filter { busy[$0.id] == nil }
+        guard !todo.isEmpty else { completion?([:]); return }
+        for share in todo { busy[share.id] = connect }
         NotificationCenter.default.post(name: Self.changed, object: self)
         let previous = queue
         let sessionsPath = sessions.directory.path
         queue = Task { [weak self] in
             await previous?.value
+            var failures: [UUID: String] = [:]
             for share in todo {
                 let request = NetworkMountRequest(operation: connect ? .mount : .unmount, share: share,
                                                   interactive: interactive, sessionsDirectory: sessionsPath)
                 let reply = await Self.runHelper(request)
                 guard let self else { return }
-                self.busy.remove(share.id)
+                self.busy[share.id] = nil
                 self.errors[share.id] = reply.failure.map { $0.text(detail: reply.detail) }
+                if let error = self.errors[share.id] { failures[share.id] = error }
                 NotificationCenter.default.post(name: Self.changed, object: self)
             }
+            completion?(failures)
         }
+    }
+
+    /// Locations in the same group, in saved order.
+    func group(_ name: String) -> [NetworkShare] { shares.filter { $0.group == name } }
+
+    /// Forgets the last error of locations that no longer exist.
+    private func pruneErrors() {
+        let ids = Set(shares.map(\.id))
+        errors = errors.filter { ids.contains($0.key) }
     }
 
     // MARK: Helper

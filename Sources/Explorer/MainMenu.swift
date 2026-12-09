@@ -86,6 +86,11 @@ enum MainMenu {
         add(menu, L("Properties"), #selector(B.showProperties(_:)), "i")
         add(menu, L("Open in Terminal"), #selector(B.openInTerminal(_:)))
         add(menu, L("Show in Finder"), #selector(B.revealInFinder(_:)))
+        menu.addItem(.separator())
+        let network = NetworkLocationCommands.shared
+        add(menu, L("Add Network Location…"), #selector(NetworkLocationCommands.addLocation(_:)), target: network)
+        add(menu, L("Import Network Locations from MountBar…"), #selector(NetworkLocationCommands.importFromMountBar(_:)),
+            target: network)
         return menu
     }
 

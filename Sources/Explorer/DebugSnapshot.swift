@@ -13,8 +13,10 @@ enum DebugSnapshot {
         guard let dir = ProcessInfo.processInfo.environment["EXPLORER_SNAPSHOT_DIR"] else { return }
         let folder = URL(fileURLWithPath: dir, isDirectory: true)
         let demo = ProcessInfo.processInfo.environment["EXPLORER_DEMO"] != nil
+        let network = ProcessInfo.processInfo.environment["EXPLORER_NETWORK_DEMO"]
         Task { @MainActor in
-            if demo { await runDemo(into: folder) } else { await run(into: folder) }
+            if let network { await runNetwork(into: folder, connecting: network) }
+            else if demo { await runDemo(into: folder) } else { await run(into: folder) }
             NSApp.terminate(nil)
         }
     }
@@ -81,6 +83,81 @@ enum DebugSnapshot {
         tabs.selectedBrowser?.setViewMode(.largeIcons)
         await pause()
         shot("tabs-dark")
+    }
+
+    /// Network location scenes: This Mac, the editor for each kind, a locked editor, and connecting then disconnecting
+    /// the saved location named `connecting` (EXPLORER_NETWORK_DEMO). Card menus are written to menus.txt.
+    private static func runNetwork(into folder: URL, connecting name: String) async {
+        await pause(1.2)
+        guard let window = NSApp.windows.first(where: { $0.browserTabs != nil }),
+              let browser = window.browserTabs?.selectedBrowser else { return }
+        NSApp.appearance = NSAppearance(named: .aqua)
+        var step = 0
+        func shot(_ scene: String, _ target: NSWindow? = nil) {
+            step += 1
+            capture(target ?? window, folder.appendingPathComponent(String(format: "%02d-%@.png", step, scene)))
+        }
+        func views<T: NSView>(_ type: T.Type, in root: NSView) -> [T] {
+            root.subviews.flatMap { ($0 as? T).map { [$0] } ?? [] + views(type, in: $0) }
+        }
+        func card(_ title: String) -> CardView? {
+            views(CardView.self, in: browser.thisMacView).first { $0.menu != nil && ($0.accessibilityLabel() ?? "").hasPrefix(title + ",") }
+        }
+        func editor() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0.windowController is NetworkLocationEditor } }
+        func wait(_ seconds: Double, until done: () -> Bool) async {
+            for _ in 0..<Int(seconds * 4) where !done() { await pause(0.25) }
+        }
+        let locations = NetworkLocations.shared
+
+        browser.navigate(to: Location.thisMac)
+        await pause()
+        shot("this-mac")
+        let menus = views(CardView.self, in: browser.thisMacView).compactMap { card -> String? in
+            guard let menu = card.menu else { return nil }
+            let items = menu.items.map { $0.isSeparatorItem ? "---" : "\($0.title)\($0.isEnabled ? "" : " (disabled)")" }
+            return (card.accessibilityLabel() ?? "") + "\n  " + items.joined(separator: "\n  ")
+        }
+        try? menus.joined(separator: "\n").write(to: folder.appendingPathComponent("menus.txt"), atomically: true, encoding: .utf8)
+
+        NetworkLocationEditor.show(editing: nil)
+        await pause()
+        if let panel = editor(), let popup = views(NSPopUpButton.self, in: panel.contentView!).first {
+            for (index, kind) in ["smb", "nfs", "sshfs"].enumerated() {
+                popup.selectItem(at: index)
+                _ = popup.target?.perform(popup.action, with: popup)
+                await pause(0.4)
+                shot("editor-new-\(kind)", panel)
+            }
+            views(NSButton.self, in: panel.contentView!).first { $0.title == L("Save") }?.performClick(nil)
+            await pause(0.4)
+            shot("editor-invalid", panel)
+            panel.close()
+        }
+        if let connected = locations.shares.first(where: { locations.states()[$0.id]?.isConnected == true }) {
+            NetworkLocationEditor.show(editing: connected)
+            await pause()
+            if let panel = editor() { shot("editor-locked", panel); panel.close() }
+        }
+
+        guard let share = locations.shares.first(where: { $0.name == name }) else { return }
+        card(name)?.accessibilityPerformPress()
+        await pause(0.3)
+        shot("connecting")
+        await wait(30) { Location.same(browser.currentURL, share.mountPointURL) }
+        await pause()
+        shot("opened-after-connect")
+        browser.navigate(to: Location.thisMac)
+        await pause()
+        shot("this-mac-connected")
+        if let item = card(name)?.menu?.items.first(where: { $0.title == L("Disconnect") }), let action = item.action {
+            NSApp.sendAction(action, to: item.target, from: item)
+        }
+        await wait(30) { locations.busy.isEmpty && locations.states()[share.id] == .disconnected }
+        await pause()
+        shot("this-mac-disconnected")
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        await pause()
+        shot("this-mac-dark")
     }
 
     private static func pause(_ seconds: Double = 0.8) async {

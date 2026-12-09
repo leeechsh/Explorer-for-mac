@@ -46,8 +46,15 @@ public struct NetworkShare: Codable, Hashable, Sendable, Identifiable {
         return "~/Volumes/" + folder
     }
 
-    /// The local folder as an absolute path.
-    public var mountPoint: String { Self.expand(localPath) }
+    /// The local folder as an absolute path, as the kernel's mount table spells it.
+    public var mountPoint: String { Self.kernelPath(Self.expand(localPath)) }
+
+    /// The kernel records /tmp, /var and /etc by their real place in /private, but Foundation drops that prefix
+    /// (NSHomeDirectory does too). Done on the text alone: resolving links on disk could wait on a network mount.
+    public static func kernelPath(_ path: String) -> String {
+        for link in ["/tmp", "/var", "/etc"] where path == link || path.hasPrefix(link + "/") { return "/private" + path }
+        return path
+    }
 
     public var mountPointURL: URL { URL(fileURLWithPath: mountPoint, isDirectory: true) }
 
@@ -60,7 +67,7 @@ public struct NetworkShare: Codable, Hashable, Sendable, Identifiable {
     /// Mounts outside /Volumes and ~/Volumes are plumbing for other folders, so they are hidden from Finder and Explorer.
     public var isBrowsable: Bool {
         let path = mountPoint
-        let home = Self.expand("~/Volumes/")
+        let home = Self.kernelPath(Self.expand("~/Volumes/"))
         return path.hasPrefix("/Volumes/") || path.hasPrefix(home)
     }
 

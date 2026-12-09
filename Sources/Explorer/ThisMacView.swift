@@ -1,7 +1,7 @@
 import AppKit
 import ExplorerCore
 
-/// N10 This Mac view: two sections, "Folders" and "Devices and drives" (DESIGN §4).
+/// N10 This Mac view: "Folders", "Devices and drives" and, once any are saved, "Network locations" (DESIGN §4).
 @MainActor
 final class ThisMacView: NSView {
     var onOpen: ((URL) -> Void)?
@@ -45,8 +45,12 @@ final class ThisMacView: NSView {
     func reload() {
         for view in stack.arrangedSubviews { view.removeFromSuperview() }
         let folders = Location.standardFolders
-        let volumes = VolumeLister.volumes()
-        itemCount = folders.count + volumes.count
+        let network = NetworkLocations.shared
+        let states = network.shares.isEmpty ? [:] : network.states()
+        // A connected network location shows in its own section, not again among the drives.
+        let connected = Set(network.shares.filter { states[$0.id]?.isConnected == true }.map(\.mountPoint))
+        let volumes = VolumeLister.volumes().filter { !connected.contains($0.url.path) }
+        itemCount = folders.count + volumes.count + network.shares.count
 
         addSection(L("Folders (%d)", folders.count))
         addRows(folders.map { folder in
@@ -66,6 +70,11 @@ final class ThisMacView: NSView {
             card = view
             return view
         })
+        if !network.shares.isEmpty {
+            stack.setCustomSpacing(18, after: stack.arrangedSubviews.last ?? stack)
+            addSection(L("Network locations (%d)", network.shares.count))
+            addRows(NetworkLocationCommands.shared.cards(states: states) { [weak self] url in self?.onOpen?(url) })
+        }
     }
 
     /// Section title with a divider running to its right.
@@ -84,7 +93,7 @@ final class ThisMacView: NSView {
     }
 
     private func addRows(_ cards: [CardView]) {
-        for card in cards { card.onOpen = { [weak self] url in self?.onOpen?(url) } }
+        for card in cards where card.onOpen == nil { card.onOpen = { [weak self] url in self?.onOpen?(url) } }
         let perRow = 3
         var index = 0
         while index < cards.count {

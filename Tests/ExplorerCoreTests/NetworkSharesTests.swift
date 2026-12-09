@@ -22,6 +22,17 @@ final class NetworkSharesTests: TemporaryDirectoryTestCase {
         XCTAssertTrue(self.share(local: "/Volumes/data").isBrowsable)
     }
 
+    func testFoldersInTmpAreSpelledAsTheKernelRecordsThem() {
+        var tmp = share()
+        tmp.localPath = "/tmp/net"
+        XCTAssertEqual(tmp.mountPoint, "/private/tmp/net")
+        tmp.localPath = "/tmpfiles/net"
+        XCTAssertEqual(tmp.mountPoint, "/tmpfiles/net")
+        let mount = VolumeLister.MountEntry(path: "/private/tmp/net", type: "nfs", flags: 0, source: "server:/export")
+        tmp.localPath = "/tmp/net"
+        XCTAssertTrue(tmp.matches(mount, sessions: NetworkSessionStore(directory: URL(fileURLWithPath: "/nonexistent"))))
+    }
+
     func testSourcesMatchWhatTheSystemReports() {
         XCTAssertEqual(share().source, "server:/export")
         var ssh = share(.sshfs)
