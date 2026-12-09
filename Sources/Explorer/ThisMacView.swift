@@ -9,6 +9,9 @@ final class ThisMacView: NSView {
     private let content = FlippedView()
     private let stack = NSStackView()
     private(set) var itemCount = 0
+    private var cards: [CardView] = []
+    /// Kept by URL, so the selection survives a reload when volumes or network locations change.
+    private var selectedURL: URL?
 
     /// This Mac icon, shared by tabs, the address field and the navigation pane.
     static var computerIcon: NSImage {
@@ -44,6 +47,7 @@ final class ThisMacView: NSView {
 
     func reload() {
         for view in stack.arrangedSubviews { view.removeFromSuperview() }
+        cards = []
         let folders = Location.standardFolders
         let network = NetworkLocations.shared
         let states = network.shares.isEmpty ? [:] : network.states()
@@ -75,6 +79,34 @@ final class ThisMacView: NSView {
             addSection(L("Network locations (%d)", network.shares.count))
             addRows(NetworkLocationCommands.shared.cards(states: states) { [weak self] url in self?.onOpen?(url) })
         }
+        let selected = cards.first { $0.url == selectedURL }
+        selected?.isSelected = true
+        if selected == nil { selectedURL = nil }
+    }
+
+    // MARK: Selection
+
+    /// One card at a time is selected. A single click selects; a double click or Return opens.
+    private func select(_ card: CardView?) {
+        for each in cards { each.isSelected = each === card }
+        selectedURL = card?.url
+        window?.makeFirstResponder(self)
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    /// A click on the page outside the cards clears the selection.
+    override func mouseDown(with event: NSEvent) { select(nil) }
+
+    override func keyDown(with event: NSEvent) {
+        switch event.keyCode {
+        case 36, 76: // Return, Enter
+            if let card = cards.first(where: \.isSelected) { card.open() } else { super.keyDown(with: event) }
+        case 53: // Escape
+            select(nil)
+        default:
+            super.keyDown(with: event)
+        }
     }
 
     /// Section title with a divider running to its right.
@@ -94,6 +126,8 @@ final class ThisMacView: NSView {
 
     private func addRows(_ cards: [CardView]) {
         for card in cards where card.onOpen == nil { card.onOpen = { [weak self] url in self?.onOpen?(url) } }
+        for card in cards { card.onSelect = { [weak self] in self?.select($0) } }
+        self.cards += cards
         let perRow = 3
         var index = 0
         while index < cards.count {
@@ -111,12 +145,19 @@ final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// Folder and drive cards. hoverFill on hover; clicking opens.
+/// Folder, drive and network location cards. hoverFill on hover; a click selects, a double click opens.
 /// Drive cards show the icon, name, capacity bar and "M GB free of N GB" (DESIGN §4).
 @MainActor
 final class CardView: NSView {
     var onOpen: ((URL) -> Void)?
-    private let url: URL
+    var onSelect: ((CardView) -> Void)?
+    let url: URL
+    var isSelected = false {
+        didSet {
+            needsDisplay = true
+            setAccessibilitySelected(isSelected)
+        }
+    }
     private let imageView: NSImageView
     private var isHovered = false { didSet { needsDisplay = true } }
     private var isPressed = false { didSet { needsDisplay = true } }
@@ -173,8 +214,12 @@ final class CardView: NSView {
     func setIcon(_ icon: NSImage) { imageView.image = icon }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard isHovered || isPressed else { return }
-        (isPressed ? Theme.pressedFill : Theme.hoverFill).setFill()
+        let fill: NSColor
+        if isSelected { fill = isHovered ? Theme.selectionHoverFill : Theme.selectionFill }
+        else if isPressed { fill = Theme.pressedFill }
+        else if isHovered { fill = Theme.hoverFill }
+        else { return }
+        fill.setFill()
         NSBezierPath(roundedRect: bounds, xRadius: Theme.Radius.card, yRadius: Theme.Radius.card).fill()
     }
 
@@ -182,15 +227,23 @@ final class CardView: NSView {
 
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
-    override func mouseUp(with event: NSEvent) {
-        isPressed = false
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { onOpen?(url) }
+    func open() { onOpen?(url) }
+
+    override func mouseDown(with event: NSEvent) {
+        onSelect?(self)
+        if event.clickCount == 2 { open() } else { isPressed = true }
     }
 
-    override func mouseDown(with event: NSEvent) { isPressed = true }
+    override func mouseUp(with event: NSEvent) { isPressed = false }
+
+    /// A right click selects the card too, so it's clear which card the menu is for.
+    override func rightMouseDown(with event: NSEvent) {
+        onSelect?(self)
+        super.rightMouseDown(with: event)
+    }
 
     override func accessibilityPerformPress() -> Bool {
-        onOpen?(url)
+        open()
         return true
     }
 }

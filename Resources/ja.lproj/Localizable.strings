@@ -268,6 +268,7 @@
 "Disconnect" = "接続解除";
 "Connect Group “%@”" = "グループ“%@”を接続";
 "Disconnect Group “%@”" = "グループ“%@”の接続を解除";
+"Remove Group “%@”" = "グループ“%@”を解除";
 "Edit…" = "編集…";
 "Show Last Error…" = "前回のエラーを表示…";
 "Remove…" = "削除…";

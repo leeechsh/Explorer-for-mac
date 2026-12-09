@@ -75,6 +75,7 @@ final class NetworkLocationCommands: NSObject, NSMenuItemValidation {
             menu.addItem(.separator())
             add(L("Connect Group “%@”", group), #selector(connectGroup(_:)), value: group)
             add(L("Disconnect Group “%@”", group), #selector(disconnectGroup(_:)), value: group)
+            add(L("Remove Group “%@”", group), #selector(removeGroup(_:)), value: group)
         }
         menu.addItem(.separator())
         add(L("Edit…"), #selector(edit(_:)))
@@ -107,6 +108,17 @@ final class NetworkLocationCommands: NSObject, NSMenuItemValidation {
     @objc func disconnectGroup(_ sender: Any?) {
         guard let group = (sender as? NSMenuItem)?.representedObject as? String else { return }
         locations.perform(locations.group(group).reversed(), connect: false) { [weak self] in self?.report($0) }
+    }
+
+    /// Takes the group off every location in it. The locations stay, and connected ones stay connected.
+    @objc func removeGroup(_ sender: Any?) {
+        guard let group = (sender as? NSMenuItem)?.representedObject as? String else { return }
+        let list = locations.shares.map { share -> NetworkShare in
+            var share = share
+            if share.group == group { share.group = nil }
+            return share
+        }
+        do { try locations.save(list) } catch { showSaveError(error) }
     }
 
     @objc func edit(_ sender: Any?) {

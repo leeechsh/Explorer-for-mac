@@ -268,6 +268,7 @@
 "Disconnect" = "연결 해제";
 "Connect Group “%@”" = "“%@” 그룹 연결";
 "Disconnect Group “%@”" = "“%@” 그룹 연결 해제";
+"Remove Group “%@”" = "“%@” 그룹 제거";
 "Edit…" = "편집…";
 "Show Last Error…" = "마지막 오류 보기…";
 "Remove…" = "제거…";

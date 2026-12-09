@@ -268,6 +268,7 @@
 "Disconnect" = "断开连接";
 "Connect Group “%@”" = "连接组“%@”";
 "Disconnect Group “%@”" = "断开组“%@”";
+"Remove Group “%@”" = "移除组“%@”";
 "Edit…" = "编辑…";
 "Show Last Error…" = "显示上次错误…";
 "Remove…" = "移除…";
