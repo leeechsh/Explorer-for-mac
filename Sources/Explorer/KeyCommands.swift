@@ -158,6 +158,8 @@ extension BrowserViewController {
             if flags == .shift { deletePermanently(nil); return true }
         case 120: // F2
             if flags.isEmpty { renameSelection(nil); return true }
+        case 49: // Space: Quick Look
+            if flags.isEmpty { quickLook(nil); return true }
         default:
             break
         }

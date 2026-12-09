@@ -61,6 +61,8 @@ final class BrowserViewController: NSViewController {
     private(set) lazy var fileList = FileListController()
     private(set) lazy var thisMacView = ThisMacView()
     private(set) lazy var previewPane = PreviewPane()
+    /// Files shown in Quick Look while this tab controls the panel.
+    var quickLookURLs: [URL] = []
     private(set) lazy var statusBar = StatusBar()
     private lazy var splitView = ThemedSplitView()
     private lazy var centerContainer = FillView(Theme.contentBackground)
@@ -1031,6 +1033,7 @@ extension BrowserViewController: FileListDelegate {
         updateStatus()
         updateCommandState()
         updatePreview()
+        updateQuickLook()
     }
 
     func fileListMenu(for items: [FileItem]) -> NSMenu? {

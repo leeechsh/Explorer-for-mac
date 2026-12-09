@@ -483,6 +483,7 @@ extension BrowserViewController: NSMenuItemValidation {
         case #selector(goForward(_:)): return history.canGoForward
         case #selector(goUp(_:)): return canGoUp
         case #selector(openSelection(_:)): return !selected.isEmpty
+        case #selector(quickLook(_:)): return hasSelection
         case #selector(openInNewTab(_:)):
             return menuItem.representedObject is URL || selected.contains(where: \.isNavigable) || !isThisMac
         case #selector(cut(_:)), #selector(copy(_:)), #selector(moveToTrash(_:)), #selector(duplicateSelection(_:)),

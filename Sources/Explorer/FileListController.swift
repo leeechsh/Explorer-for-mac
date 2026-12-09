@@ -62,6 +62,8 @@ final class FileListController: NSObject {
     var isRenaming: Bool { activeRename != nil }
     private var suppressSortCallback = false
     private var suppressSelectionCallback = false
+    /// When the last type-to-select key was pressed.
+    private var lastTypingTime: TimeInterval = 0
 
     enum Column {
         static let name = NSUserInterfaceItemIdentifier("name")
@@ -531,7 +533,33 @@ final class FileListController: NSObject {
     // MARK: Input (called from FileTableView and FileCollectionView)
 
     func handleKey(_ event: NSEvent) -> Bool {
-        delegate?.fileListHandleKey(event) ?? false
+        let flags = event.modifierFlags.intersection([.command, .option, .control])
+        // Space while typing a name to jump to belongs to that name, as in Finder.
+        if event.keyCode == 49, flags.isEmpty, event.timestamp - lastTypingTime < 1 {
+            lastTypingTime = event.timestamp
+            return false
+        }
+        if flags.isEmpty, event.keyCode != 49, let chars = event.characters, !chars.isEmpty,
+           chars.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && $0.value < 0xF700 }) {
+            lastTypingTime = event.timestamp
+        }
+        return delegate?.fileListHandleKey(event) ?? false
+    }
+
+    /// The icon shown for a file, if its row or item is on screen. Quick Look zooms from it.
+    func iconView(for url: URL) -> NSImageView? {
+        guard let index = index(of: url) else { return nil }
+        let icon: NSImageView?
+        if mode == .details {
+            guard let column = tableView.tableColumns.firstIndex(where: { $0.identifier == Column.name }) else { return nil }
+            icon = (tableView.view(atColumn: column, row: index, makeIfNecessary: false) as? NSTableCellView)?.imageView
+        } else {
+            icon = collectionView.item(at: IndexPath(item: index, section: 0))?.imageView
+        }
+        guard let icon, let window = icon.window, !icon.isHiddenOrHasHiddenAncestor,
+              activeView.visibleRect.intersects(icon.convert(icon.bounds, to: activeView)),
+              window.isVisible else { return nil }
+        return icon
     }
 
     func contextMenu(at index: Int?) -> NSMenu? {

@@ -73,6 +73,7 @@ enum MainMenu {
         menu.addItem(.separator())
         add(menu, L("Open"), #selector(B.openSelection(_:)), key(NSDownArrowFunctionKey))
         add(menu, L("Open in new tab"), #selector(B.openInNewTab(_:)))
+        add(menu, L("Quick Look"), #selector(B.quickLook(_:)), "y")
         menu.addItem(.separator())
         add(menu, L("Close Tab"), #selector(NSWindow.performClose(_:)), "w")
         menu.addItem(.separator())

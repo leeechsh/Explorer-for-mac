@@ -28,6 +28,7 @@ extension BrowserViewController {
         if items.contains(where: \.isNavigable) {
             add(menu, L("Open in new tab"), #selector(openInNewTab(_:)), symbol: "plus.square.on.square")
         }
+        add(menu, L("Quick Look"), #selector(quickLook(_:)), symbol: "eye")
         menu.addItem(.separator())
         add(menu, L("Cut"), #selector(cut(_:)), symbol: "scissors", key: "x")
         add(menu, L("Copy"), #selector(copy(_:)), symbol: "doc.on.doc", key: "c")
