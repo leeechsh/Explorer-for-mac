@@ -148,6 +148,8 @@
 "Details (⌘1)" = "Detalles (⌘1)";
 "See more" = "Ver más";
 "The operation couldn’t be completed." = "No se pudo completar la operación.";
+"“%1$@”: %2$@" = "“%1$@”: %2$@";
+"The server or network stopped responding. Check the connection, then try again." = "El servidor o la red dejaron de responder. Comprueba la conexión y vuelve a intentarlo.";
 "Cut" = "Cortar";
 "Cut (⌘X)" = "Cortar (⌘X)";
 "Devices and drives (%d)" = "Dispositivos y unidades (%d)";

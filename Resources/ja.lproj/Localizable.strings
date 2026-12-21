@@ -148,6 +148,8 @@
 "Details (⌘1)" = "詳細 (⌘1)";
 "See more" = "もっと見る";
 "The operation couldn’t be completed." = "操作を完了できませんでした。";
+"“%1$@”: %2$@" = "“%1$@”: %2$@";
+"The server or network stopped responding. Check the connection, then try again." = "サーバまたはネットワークが応答しなくなりました。接続を確認してから、もう一度お試しください。";
 "Cut" = "切り取り";
 "Cut (⌘X)" = "切り取り (⌘X)";
 "Devices and drives (%d)" = "デバイスとドライブ (%d)";

@@ -438,6 +438,24 @@ extension BrowserViewController {
         }
     }
 
+    /// A system error's own description repeats the alert title ("The operation couldn’t be completed. …").
+    /// Show the item and the reason instead, and point to the connection when the server stopped answering.
+    static func operationErrorDetail(_ error: Error) -> String {
+        let ns = error as NSError
+        guard ns.domain == NSPOSIXErrorDomain else { return error.localizedDescription }
+        let reason = ns.localizedFailureReason ?? String(cString: strerror(Int32(ns.code)))
+        var text = reason
+        if let path = ns.userInfo[NSFilePathErrorKey] as? String {
+            text = L("“%1$@”: %2$@", URL(fileURLWithPath: path).lastPathComponent, reason)
+        }
+        let network: Set<Int32> = [ETIMEDOUT, ENOTCONN, ECONNRESET, ECONNABORTED, EHOSTDOWN, EHOSTUNREACH,
+                                   ENETDOWN, ENETUNREACH, ENETRESET]
+        if network.contains(Int32(ns.code)) {
+            text += "\n\n" + L("The server or network stopped responding. Check the connection, then try again.")
+        }
+        return text
+    }
+
     func presentOperationError(_ error: Error) {
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -461,7 +479,7 @@ extension BrowserViewController {
             alert.informativeText = L("Nothing was changed.\n\nDestination: %@", path)
         default:
             alert.messageText = L("The operation couldn’t be completed.")
-            alert.informativeText = error.localizedDescription
+            alert.informativeText = Self.operationErrorDetail(error)
         }
         if let window = ConflictDialog.hostWindow(preferring: view.window) {
             alert.beginSheetModal(for: window)

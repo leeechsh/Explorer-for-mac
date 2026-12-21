@@ -148,6 +148,8 @@
 "Details (⌘1)" = "자세히 (⌘1)";
 "See more" = "자세히 보기";
 "The operation couldn’t be completed." = "작업을 완료할 수 없습니다.";
+"“%1$@”: %2$@" = "‘%1$@’: %2$@";
+"The server or network stopped responding. Check the connection, then try again." = "서버 또는 네트워크가 응답하지 않습니다. 연결을 확인한 다음 다시 시도하십시오.";
 "Cut" = "잘라내기";
 "Cut (⌘X)" = "잘라내기 (⌘X)";
 "Devices and drives (%d)" = "장치 및 드라이브 (%d)";

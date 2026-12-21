@@ -148,6 +148,8 @@
 "Details (⌘1)" = "详细信息（⌘1）";
 "See more" = "查看更多";
 "The operation couldn’t be completed." = "无法完成该操作。";
+"“%1$@”: %2$@" = "“%1$@”：%2$@";
+"The server or network stopped responding. Check the connection, then try again." = "服务器或网络已停止响应。请检查连接，然后重试。";
 "Cut" = "剪切";
 "Cut (⌘X)" = "剪切（⌘X）";
 "Devices and drives (%d)" = "设备和驱动器（%d）";
