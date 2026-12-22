@@ -650,20 +650,20 @@ final class ProgressRowView: NSView {
                 (showsBar, showsDetail) = (false, false)
             case .running:
                 if let snapshot {
-                    percentText = snapshot.isDownloading ? L("Downloading…")
-                        : L("%d%% complete", Int((fraction * 100).rounded(.down)))
+                    let done = Int((fraction * 100).rounded(.down))
+                    // The drive prepares for some seconds before any byte arrives; 0% would look stuck.
+                    percentText = !snapshot.isDownloading ? L("%d%% complete", done)
+                        : done > 0 ? L("Downloading… %d%%", done) : L("Downloading…")
                     bar.fraction = fraction
                     nameText = snapshot.currentName.isEmpty ? " " : L("Name: %@", snapshot.currentName)
                     let items = max(0, snapshot.totalItems - snapshot.completedItems)
                     let bytes = max(0, snapshot.totalBytes - snapshot.completedBytes)
                     remainingText = L("Items remaining: %1$d (%2$@)", items, Self.size(bytes))
-                    if snapshot.isDownloading {
-                        // The system reports no byte count for the download, so there is no speed to show.
-                        rateText = ""
-                    } else if let speed = job.bytesPerSecond, speed > 0 {
+                    if let speed = job.bytesPerSecond, speed > 0 {
                         rateText = L("%1$@/s · %2$@", Self.size(Int64(speed)), Self.duration(Double(bytes) / speed))
                     } else {
-                        rateText = L("Calculating time remaining…")
+                        // Some cloud drives report no progress, so don't promise a time.
+                        rateText = snapshot.isDownloading ? "" : L("Calculating time remaining…")
                     }
                     (showsBar, showsDetail) = (true, true)
                 } else {

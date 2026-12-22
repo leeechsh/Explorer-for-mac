@@ -266,9 +266,24 @@ public enum CloudActions {
 
     /// Downloads the file and blocks until its content is on this Mac. For background work that must stop as soon as it is canceled:
     /// reading a placeholder directly blocks in the kernel until the whole download ends.
-    static func download(_ url: URL, isCancelled: () -> Bool) throws {
+    /// onProgress gets the fraction downloaded whenever it changes, on the calling thread. Never called if the cloud drive reports none.
+    static func download(_ url: URL, isCancelled: () -> Bool, onProgress: (Double) -> Void = { _ in }) throws {
         final class Outcome: @unchecked Sendable { var error: Error? }
+        /// The system hands over the drive's progress on a thread of its own.
+        final class Published: @unchecked Sendable {
+            private let lock = NSLock()
+            private var progress: Progress?
+            func set(_ value: Progress?) { lock.withLock { progress = value } }
+            var fraction: Double? { lock.withLock { progress }?.fractionCompleted }
+        }
         let outcome = Outcome()
+        let published = Published()
+        let subscriber = Progress.addSubscriber(forFileURL: url) { progress in
+            published.set(progress)
+            return { published.set(nil) }
+        }
+        defer { Progress.removeSubscriber(subscriber) }
+        var reported = 0.0
         let done = DispatchSemaphore(value: 0)
         let coordinator = NSFileCoordinator()
         coordinator.coordinate(with: [.readingIntent(with: url)], queue: OperationQueue()) { error in
@@ -279,6 +294,10 @@ public enum CloudActions {
             guard !isCancelled() else {
                 coordinator.cancel()
                 throw FileOperationError.cancelled
+            }
+            if let fraction = published.fraction, fraction > reported {
+                reported = fraction
+                onProgress(min(1, fraction))
             }
         }
         if let error = outcome.error { throw error }

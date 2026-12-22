@@ -44,6 +44,7 @@
 "Skip the Rest" = "跳过其余项目";
 "Calculating time remaining…" = "正在计算剩余时间…";
 "Downloading…" = "正在下载…";
+"Downloading… %d%%" = "正在下载… %d%%";
 "Apply to all %d remaining conflicts" = "应用于剩余的全部 %d 个冲突";
 "Items remaining: %1$d (%2$@)" = "剩余项目：%1$d 个（%2$@）";
 "This Mac" = "这台 Mac";

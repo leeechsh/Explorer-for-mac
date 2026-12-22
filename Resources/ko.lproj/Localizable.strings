@@ -44,6 +44,7 @@
 "Skip the Rest" = "나머지 건너뛰기";
 "Calculating time remaining…" = "남은 시간 계산 중…";
 "Downloading…" = "다운로드 중…";
+"Downloading… %d%%" = "다운로드 중… %d%%";
 "Apply to all %d remaining conflicts" = "남은 충돌 %d개 모두에 적용";
 "Items remaining: %1$d (%2$@)" = "남은 항목: %1$d개 (%2$@)";
 "This Mac" = "내 Mac";

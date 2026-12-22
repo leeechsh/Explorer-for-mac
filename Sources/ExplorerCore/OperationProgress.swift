@@ -168,7 +168,12 @@ final class OperationProgressSession {
             snapshot.isDownloading = false
             publish(force: true)
         }
-        try CloudActions.download(url) { progress.isCancelled }
+        // Nearly all the time goes into the download, so its bytes count as the file's progress. Writing the copy never lowers it.
+        let base = snapshot.completedBytes
+        let size = Double(work(for: url).bytes)
+        try CloudActions.download(url, isCancelled: { progress.isCancelled }, onProgress: { fraction in
+            update(items: snapshot.completedItems, bytes: base + Int64(size * fraction), name: url.lastPathComponent)
+        })
     }
 
     /// Copy into private staging. Never use COPYFILE_MOVE: originals must survive cancellation.

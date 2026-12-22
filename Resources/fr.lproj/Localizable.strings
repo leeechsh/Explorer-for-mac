@@ -44,6 +44,7 @@
 "Skip the Rest" = "Ignorer le reste";
 "Calculating time remaining…" = "Calcul du temps restant…";
 "Downloading…" = "Téléchargement…";
+"Downloading… %d%%" = "Téléchargement… %d %%";
 "Apply to all %d remaining conflicts" = "Appliquer aux %d conflits restants";
 "Items remaining: %1$d (%2$@)" = "Éléments restants : %1$d (%2$@)";
 "This Mac" = "Ce Mac";
