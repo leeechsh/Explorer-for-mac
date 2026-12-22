@@ -37,6 +37,8 @@ final class BrowserViewController: NSViewController {
     /// Items asked to "Download Now" and when. A folder's own status does not change until everything is downloaded,
     /// so it shows as syncing and keeps being reread until done (up to 30 minutes).
     private var requestedDownloads: [URL: Date] = [:]
+    /// Online-only files that open once downloaded. Opening one again meanwhile does nothing; "Free Up Space" drops it.
+    private var pendingOpens: Set<URL> = []
     /// Folder whose contents the list shows (Location.key). Differs from the current location while showing search results or another folder.
     private var listedLocation: String?
     /// Search results not yet on screen. Collected a few batches at a time and sorted in the background (M8).
@@ -409,7 +411,7 @@ final class BrowserViewController: NSViewController {
         if (try? FileItem.load(url))?.isNavigable == true {
             navigate(to: url)
         } else {
-            NSWorkspace.shared.open(url)
+            openFiles([url])
         }
         fileList.focus()
     }
@@ -770,7 +772,10 @@ final class BrowserViewController: NSViewController {
     @objc func freeUpCloudSpace(_ sender: Any?) {
         let urls = fileList.selectedURLs
         guard showsCloudActions, !urls.isEmpty else { return }
-        for url in urls { requestedDownloads[url] = nil }
+        for url in urls {
+            requestedDownloads[url] = nil
+            pendingOpens.remove(url)
+        }
         Task { [weak self] in
             let failures = await Task.detached(priority: .userInitiated) { () -> [CloudActions.Failure] in
                 var failures: [CloudActions.Failure] = []
@@ -782,6 +787,47 @@ final class BrowserViewController: NSViewController {
             self.reportCloudFailures(failures, title: L("Couldn’t free up space for some items."))
         }
     }
+
+    /// Opens files with app, or each with its default app. An app given an online-only file hangs until the system has
+    /// downloaded it, so download first, show the file as syncing meanwhile, and open it when it is here.
+    func openFiles(_ urls: [URL], with app: URL? = nil) {
+        func openNow() {
+            if let app {
+                NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            } else {
+                for url in urls { NSWorkspace.shared.open(url) }
+            }
+        }
+        let online = urls.filter(CloudStatusReader.isPlaceholderFile)
+        guard !online.isEmpty else { return openNow() }
+        guard pendingOpens.isDisjoint(with: online) else { return }
+        pendingOpens.formUnion(online)
+        let now = Date()
+        for url in online { requestedDownloads[url] = now }
+        refreshCloudStatus(first: online)
+        // Holds self on purpose: the file still opens if this tab is closed or shows another folder by then.
+        Task {
+            var failures: [CloudActions.Failure] = []
+            await withTaskGroup(of: CloudActions.Failure?.self) { group in
+                for url in online {
+                    group.addTask {
+                        do { try await CloudActions.downloadAndWait(url); return nil }
+                        catch { return CloudActions.Failure(url: url, message: error.localizedDescription) }
+                    }
+                }
+                for await failure in group { if let failure { failures.append(failure) } }
+            }
+            let wanted = pendingOpens.isSuperset(of: online)
+            pendingOpens.subtract(online)
+            for url in online { requestedDownloads[url] = nil }
+            if !isClosed { refreshCloudStatus(first: online.filter { listsItem($0) }) }
+            guard wanted else { return }
+            if failures.isEmpty { openNow() }
+            else { reportCloudFailures(failures, title: L("Some items couldn’t be downloaded.")) }
+        }
+    }
+
+    private func listsItem(_ url: URL) -> Bool { fileList.items.contains { $0.url == url } }
 
     /// Shows up to 5 failed items with their names and reasons.
     private func reportCloudFailures(_ failures: [CloudActions.Failure], title: String) {

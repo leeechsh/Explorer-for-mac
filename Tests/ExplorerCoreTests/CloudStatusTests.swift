@@ -179,5 +179,12 @@ final class CloudActionsTests: TemporaryDirectoryTestCase {
 
     func testLocalFilesNeedNoDownload() throws {
         XCTAssertFalse(CloudActions.isOnlineOnlyFile(try file("local.txt")))
+        XCTAssertFalse(CloudStatusReader.isPlaceholderFile(try file("other.txt")))
+        XCTAssertFalse(CloudStatusReader.isPlaceholderFile(root))
+        XCTAssertFalse(CloudStatusReader.isPlaceholderFile(root.appendingPathComponent("missing")))
+    }
+
+    func testDownloadAndWaitReturnsForLocalFiles() async throws {
+        try await CloudActions.downloadAndWait(try file("local.txt"))
     }
 }

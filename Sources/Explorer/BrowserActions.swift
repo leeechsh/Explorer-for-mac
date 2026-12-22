@@ -28,7 +28,7 @@ extension BrowserViewController {
         } else {
             for folder in folders { openTab(at: folder.url) }
         }
-        for file in files { NSWorkspace.shared.open(file.url) }
+        for file in files { openFiles([file.url]) }
     }
 
     @objc func openSelection(_ sender: Any?) {
@@ -47,7 +47,7 @@ extension BrowserViewController {
         guard let app = sender.representedObject as? URL else { return }
         let urls = fileList.selectedItems.filter { !$0.isNavigable }.map(\.url)
         guard !urls.isEmpty else { return }
-        NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        openFiles(urls, with: app)
     }
 
     @objc func chooseApplication(_ sender: Any?) {
@@ -58,9 +58,9 @@ extension BrowserViewController {
         panel.allowedContentTypes = [.application]
         panel.prompt = L("Open")
         panel.message = L("Choose an app to open this file.")
-        panel.beginSheetModal(for: window) { response in
+        panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let app = panel.url else { return }
-            NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            self?.openFiles(urls, with: app)
         }
     }
 

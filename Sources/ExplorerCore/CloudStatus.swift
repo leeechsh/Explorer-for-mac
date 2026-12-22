@@ -125,6 +125,13 @@ public enum CloudStatusReader {
         return true
     }
 
+    /// Whether opening the file would download it first. One stat call, so it is cheap for local files too. Links are followed.
+    public static func isPlaceholderFile(_ url: URL) -> Bool {
+        var info = stat()
+        guard url.isFileURL, stat(url.path, &info) == 0 else { return false }
+        return info.st_flags & datalessFlag != 0 && info.st_mode & S_IFMT == S_IFREG
+    }
+
     /// SF_DATALESS (sys/stat.h). Swift cannot import the macro, so the value is written out.
     private static let datalessFlag: UInt32 = 0x4000_0000
 
@@ -212,6 +219,11 @@ public enum CloudActions {
     public struct Failure: Sendable {
         public let url: URL
         public let message: String
+
+        public init(url: URL, message: String) {
+            self.url = url
+            self.message = message
+        }
     }
 
     /// Requests a download of online-only files. Downloads continue in the background.
@@ -240,6 +252,16 @@ public enum CloudActions {
             }
         }
         return requested
+    }
+
+    /// Downloads the file and returns once its content is on this Mac. No thread waits meanwhile.
+    public static func downloadAndWait(_ url: URL) async throws {
+        let coordinator = NSFileCoordinator()
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            coordinator.coordinate(with: [.readingIntent(with: url)], queue: OperationQueue()) { error in
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        }
     }
 
     /// Removes this Mac's copy and leaves a placeholder. For a folder the system handles the items inside.
