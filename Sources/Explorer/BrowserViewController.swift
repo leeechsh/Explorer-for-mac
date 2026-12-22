@@ -1,6 +1,5 @@
 import AppKit
 import ExplorerCore
-import Quartz
 
 /// V3 view modes. Values match Cmd+1 to 4.
 enum ViewMode: Int, CaseIterable {
@@ -64,10 +63,10 @@ final class BrowserViewController: NSViewController {
     private(set) lazy var fileList = FileListController()
     private(set) lazy var thisMacView = ThisMacView()
     private(set) lazy var previewPane = PreviewPane()
-    /// What Quick Look shows while this tab controls the panel: files, or stand-ins for online-only ones.
-    var quickLookEntries: [QLPreviewItem] = []
-    /// Online-only files being downloaded for Quick Look.
-    var quickLookDownloads: Set<URL> = []
+    /// Files shown in Quick Look while this tab controls the panel.
+    var quickLookURLs: [URL] = []
+    /// Online-only file the panel is downloading to show it.
+    private(set) var quickLookDownload: URL?
     private(set) lazy var statusBar = StatusBar()
     private lazy var splitView = ThemedSplitView()
     private lazy var centerContainer = FillView(Theme.contentBackground)
@@ -778,7 +777,6 @@ final class BrowserViewController: NSViewController {
         for url in urls {
             requestedDownloads[url] = nil
             pendingOpens.remove(url)
-            quickLookDownloads.remove(url)
         }
         Task { [weak self] in
             let failures = await Task.detached(priority: .userInitiated) { () -> [CloudActions.Failure] in
@@ -806,41 +804,47 @@ final class BrowserViewController: NSViewController {
         guard !online.isEmpty else { return openNow() }
         guard pendingOpens.isDisjoint(with: online) else { return }
         pendingOpens.formUnion(online)
+        let now = Date()
+        for url in online { requestedDownloads[url] = now }
+        refreshCloudStatus(first: online)
         // Holds self on purpose: the file still opens if this tab is closed or shows another folder by then.
         Task {
-            let failures = await downloadOnlineFiles(online)
+            var failures: [CloudActions.Failure] = []
+            await withTaskGroup(of: CloudActions.Failure?.self) { group in
+                for url in online {
+                    group.addTask {
+                        do { try await CloudActions.downloadAndWait(url); return nil }
+                        catch { return CloudActions.Failure(url: url, message: error.localizedDescription) }
+                    }
+                }
+                for await failure in group { if let failure { failures.append(failure) } }
+            }
             let wanted = pendingOpens.isSuperset(of: online)
             pendingOpens.subtract(online)
+            for url in online { requestedDownloads[url] = nil }
+            if !isClosed { refreshCloudStatus(first: online.filter { listsItem($0) }) }
             guard wanted else { return }
             if failures.isEmpty { openNow() }
             else { reportCloudFailures(failures, title: L("Some items couldn’t be downloaded.")) }
         }
     }
 
-    /// Downloads online-only files, showing them as syncing until all are on this Mac. Returns the ones that failed.
-    func downloadOnlineFiles(_ online: [URL]) async -> [CloudActions.Failure] {
-        let now = Date()
-        for url in online { requestedDownloads[url] = now }
-        refreshCloudStatus(first: online)
-        var failures: [CloudActions.Failure] = []
-        await withTaskGroup(of: CloudActions.Failure?.self) { group in
-            for url in online {
-                group.addTask {
-                    do { try await CloudActions.downloadAndWait(url); return nil }
-                    catch { return CloudActions.Failure(url: url, message: error.localizedDescription) }
-                }
-            }
-            for await failure in group { if let failure { failures.append(failure) } }
-        }
-        for url in online { requestedDownloads[url] = nil }
-        if !isClosed { refreshCloudStatus(first: online.filter { listsItem($0) }) }
-        return failures
+    /// Shows the file the panel is downloading as syncing. Once it is done or no longer shown, the system's own status counts.
+    func trackQuickLookDownload() {
+        let shown = quickLookURLs.count == 1 && CloudStatusReader.isPlaceholderFile(quickLookURLs[0]) ? quickLookURLs[0] : nil
+        guard shown != quickLookDownload else { return }
+        let previous = quickLookDownload
+        quickLookDownload = shown
+        if let previous { requestedDownloads[previous] = nil }
+        if let shown { requestedDownloads[shown] = Date() }
+        guard !isClosed else { return }
+        refreshCloudStatus(first: [shown, previous].compactMap { $0 }.filter { listsItem($0) })
     }
 
     private func listsItem(_ url: URL) -> Bool { fileList.items.contains { $0.url == url } }
 
     /// Shows up to 5 failed items with their names and reasons.
-    func reportCloudFailures(_ failures: [CloudActions.Failure], title: String) {
+    private func reportCloudFailures(_ failures: [CloudActions.Failure], title: String) {
         guard !failures.isEmpty, let window = view.window else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
