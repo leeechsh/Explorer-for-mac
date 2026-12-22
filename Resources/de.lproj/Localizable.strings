@@ -43,6 +43,7 @@
 "Quit When Done" = "Nach Abschluss beenden";
 "Skip the Rest" = "Rest überspringen";
 "Calculating time remaining…" = "Restzeit wird berechnet …";
+"Downloading…" = "Wird geladen …";
 "Apply to all %d remaining conflicts" = "Auf alle %d verbleibenden Konflikte anwenden";
 "Items remaining: %1$d (%2$@)" = "Verbleibende Elemente: %1$d (%2$@)";
 "This Mac" = "Dieser Mac";

@@ -10,14 +10,17 @@ public struct OperationProgressSnapshot: Sendable, Equatable {
     /// Logical bytes processed, including rename moves and skipped files.
     public var completedBytes: Int64
     public var currentName: String
+    /// The current file is only in the cloud and is being downloaded before it can be copied.
+    public var isDownloading: Bool
 
     public init(totalItems: Int, completedItems: Int, totalBytes: Int64,
-                completedBytes: Int64, currentName: String) {
+                completedBytes: Int64, currentName: String, isDownloading: Bool = false) {
         self.totalItems = totalItems
         self.completedItems = completedItems
         self.totalBytes = totalBytes
         self.completedBytes = completedBytes
         self.currentName = currentName
+        self.isDownloading = isDownloading
     }
 }
 
@@ -60,6 +63,8 @@ final class OperationProgressSession {
     let progress: OperationProgress
     private var inventory: [String: Work] = [:]
     private var sourceDevices: [String: dev_t] = [:]
+    /// Online-only files found while counting. Empty for anything outside cloud drives.
+    private var placeholders: Set<String> = []
     private var destinationDevices: [String: dev_t] = [:]
     private(set) var snapshot = OperationProgressSnapshot(totalItems: 0, completedItems: 0,
                                                          totalBytes: 0, completedBytes: 0, currentName: "")
@@ -147,14 +152,29 @@ final class OperationProgressSession {
             work = Work(items: 1, bytes: max(0, Int64(info.st_size)))
         }
         let path = url.standardizedFileURL.path
+        if info.st_mode & S_IFMT == S_IFREG, info.st_flags & CloudStatusReader.datalessFlag != 0 { placeholders.insert(path) }
         inventory[path] = work
         sourceDevices[path] = info.st_dev
         return work
     }
 
+    /// Downloads the file first if it is online only, so the wait is shown as a download and can be canceled at once.
+    private func downloadIfNeeded(_ url: URL) throws {
+        guard !placeholders.isEmpty, placeholders.remove(url.standardizedFileURL.path) != nil else { return }
+        snapshot.currentName = url.lastPathComponent
+        snapshot.isDownloading = true
+        publish(force: true)
+        defer {
+            snapshot.isDownloading = false
+            publish(force: true)
+        }
+        try CloudActions.download(url) { progress.isCancelled }
+    }
+
     /// Copy into private staging. Never use COPYFILE_MOVE: originals must survive cancellation.
     func copy(_ source: URL, to target: URL) throws {
         try begin(source)
+        try downloadIfNeeded(source)
         guard let state = copyfile_state_alloc() else { throw POSIXError(.ENOMEM) }
         defer { copyfile_state_free(state) }
         let context = CopyContext(session: self)
@@ -173,6 +193,7 @@ final class OperationProgressSession {
         let status = copyfile(source.path, target.path, state, flags)
         let errorCode = context.errorCode ?? errno
         try checkCancellation()
+        if let error = context.downloadError { throw error }
         guard status == 0 else {
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(errorCode), userInfo: [NSFilePathErrorKey: source.path])
         }
@@ -187,6 +208,7 @@ final class OperationProgressSession {
         let baseBytes: Int64
         var finished = Work()
         var errorCode: Int32?
+        var downloadError: Error?
 
         init(session: OperationProgressSession) {
             self.session = session
@@ -202,6 +224,12 @@ final class OperationProgressSession {
             }
             if let source {
                 let url = URL(fileURLWithPath: String(cString: source))
+                if what == COPYFILE_RECURSE_FILE && stage == COPYFILE_START {
+                    do { try session.downloadIfNeeded(url) } catch {
+                        downloadError = error
+                        return COPYFILE_QUIT
+                    }
+                }
                 var copied: off_t = 0
                 if what == COPYFILE_RECURSE_FILE && stage == COPYFILE_FINISH {
                     finished.add(session.work(for: url))

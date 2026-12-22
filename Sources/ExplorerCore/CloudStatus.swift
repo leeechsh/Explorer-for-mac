@@ -133,7 +133,7 @@ public enum CloudStatusReader {
     }
 
     /// SF_DATALESS (sys/stat.h). Swift cannot import the macro, so the value is written out.
-    private static let datalessFlag: UInt32 = 0x4000_0000
+    static let datalessFlag: UInt32 = 0x4000_0000
 
     /// Priority: error > excluded > syncing > online only > local.
     /// "Not uploaded" alone does not count as syncing: some items, like .DS_Store, are never uploaded.
@@ -262,6 +262,26 @@ public enum CloudActions {
                 if let error { continuation.resume(throwing: error) } else { continuation.resume() }
             }
         }
+    }
+
+    /// Downloads the file and blocks until its content is on this Mac. For background work that must stop as soon as it is canceled:
+    /// reading a placeholder directly blocks in the kernel until the whole download ends.
+    static func download(_ url: URL, isCancelled: () -> Bool) throws {
+        final class Outcome: @unchecked Sendable { var error: Error? }
+        let outcome = Outcome()
+        let done = DispatchSemaphore(value: 0)
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(with: [.readingIntent(with: url)], queue: OperationQueue()) { error in
+            outcome.error = error
+            done.signal()
+        }
+        while done.wait(timeout: .now() + 0.1) == .timedOut {
+            guard !isCancelled() else {
+                coordinator.cancel()
+                throw FileOperationError.cancelled
+            }
+        }
+        if let error = outcome.error { throw error }
     }
 
     /// Removes this Mac's copy and leaves a placeholder. For a folder the system handles the items inside.
