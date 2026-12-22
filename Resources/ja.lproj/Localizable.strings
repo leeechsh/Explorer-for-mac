@@ -249,6 +249,7 @@
 "Excluded from sync" = "同期から除外";
 "Shared" = "共有";
 "This file is only available online." = "このファイルはオンラインでのみ利用できます。";
+"Press Space to download and preview it." = "スペースキーを押すとダウンロードしてプレビューします。";
 "Download and Preview" = "ダウンロードしてプレビュー";
 "Some items available only when online" = "一部の項目はオンライン時のみ利用可能";
 "Download Now" = "今すぐダウンロード";

@@ -249,6 +249,7 @@
 "Excluded from sync" = "동기화에서 제외됨";
 "Shared" = "공유됨";
 "This file is only available online." = "이 파일은 온라인에서만 사용할 수 있습니다.";
+"Press Space to download and preview it." = "스페이스 바를 누르면 다운로드하여 미리 봅니다.";
 "Download and Preview" = "다운로드하여 미리 보기";
 "Some items available only when online" = "일부 항목은 온라인에서만 사용 가능";
 "Download Now" = "지금 다운로드";
